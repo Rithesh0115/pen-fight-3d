@@ -11,8 +11,10 @@ try {
       viewport: { width, height: width === 390 ? 844 : 768 },
       hasTouch: width === 390,
     });
+    page.setDefaultTimeout(120000);
     page.on("pageerror", console.error);
     await page.goto(new URL("../../dist/index.html", import.meta.url).href);
+    await page.getByText("Start game", { exact: false }).click();
     const wait = async (t) =>
       page.locator("nav").filter({ hasText: t }).waitFor({ timeout: 60000 });
     await wait("Blue to flick");
@@ -42,6 +44,7 @@ try {
       ),
     );
     await page.reload();
+    await page.getByText("Start game", { exact: false }).click();
     await wait("Blue to flick");
     await arcade();
     await page

@@ -8,41 +8,18 @@ import "./style.css";
 import { Settings, effects, clack } from "./sound";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
-const colors = ["#135aff", "#ed331a"];
-function Pen({ i, kit }: { i: number; kit: number }) {
-  return (
-    <group rotation-z={-Math.PI / 2}>
-      {[
-        [0, 0.113, 0.0059, 0.0059, colors[i]],
-        [-0.063, 0.013, 0.006, 0.006, "#162032"],
-        [-0.071, 0.003, 0.004, 0.004, "silver"],
-        [0.044, 0.024, 0.006, 0.006, "#192136"],
-        [0.058, 0.004, 0.006, 0.006, "silver"],
-        [0.066, 0.012, 0.0006, 0.005, "#bcc2ca"],
-        [-0.052, 0.003, 0.0061, 0.0061, ["white", "#75ff83", "#ffd453"][kit]],
-      ].map(([y, h, t, b, c], k) => (
-        <mesh key={k} position-y={+y} castShadow>
-          <cylinderGeometry args={[+t, +b, +h, 32]} />
-          <meshStandardMaterial
-            color={String(c)}
-            roughness={0.23}
-            metalness={k === 2 || k === 4 || k === 5 ? 0.48 : 0.08}
-          />
-        </mesh>
-      ))}
-      {Array.from({ length: 7 }, (_, k) => (
-        <mesh key={k} position-y={0.035 + k * 0.003} rotation-x={Math.PI / 2}>
-          <torusGeometry args={[0.006, 0.00045, 5, 24]} />
-          <meshStandardMaterial color="#485364" />
-        </mesh>
-      ))}
-      <mesh position={[-0.006, -0.041, 0]}>
-        <boxGeometry args={[0.002, 0.034, 0.003]} />
-        <meshStandardMaterial color="silver" />
-      </mesh>
-    </group>
-  );
-}
+import { Classroom, Instrument, styles, inks } from "./Classroom";
+import { createContext, useContext } from "react";
+import "./v2.css";
+import { ambience } from "./sound";
+const initial = {
+  gold: false,
+  low: innerWidth < 700,
+  pen: [1, 0],
+  ink: [0, 1],
+  names: ["Blue", "Red"],
+};
+const Options = createContext(initial);
 function wood(arena: number) {
   let c = document.createElement("canvas");
   c.width = 1536;
@@ -123,6 +100,7 @@ function wood(arena: number) {
 }
 type Game = ReturnType<typeof create>;
 function Scene({
+  preview = false,
   showAim,
   game,
   i,
@@ -135,6 +113,7 @@ function Scene({
   controls,
   update,
 }: {
+  preview?: boolean;
   showAim?: boolean;
   game: Game;
   i: number;
@@ -145,20 +124,34 @@ function Scene({
   top: boolean;
   paused: boolean;
   controls: React.MutableRefObject<
-    (el: HTMLCanvasElement, cam: T.OrthographicCamera) => void
+    (el: HTMLCanvasElement, cam: T.PerspectiveCamera) => void
   >;
   update: (v: string) => void;
 }) {
+  const opt = useContext(Options);
   const size = useThree((x) => x.size),
-    cam = useThree((x) => x.camera) as T.OrthographicCamera;
+    cam = useThree((x) => x.camera) as T.PerspectiveCamera;
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
     invalidate();
   });
+  const fly = useRef<{ from: T.Vector3; to: T.Vector3; start: number } | null>(
+      null,
+    ),
+    lastView = useRef(top);
   const gl = useThree((x) => x.gl);
   useEffect(() => {
     let el = gl.domElement;
-    let down = () => controls.current(el, cam);
+    let down = () => {
+      if (fly.current) {
+        cam.position.copy(fly.current.to);
+        cam.lookAt(0, 0, 0);
+        cam.updateMatrixWorld();
+        fly.current = null;
+        invalidate();
+      }
+      controls.current(el, cam);
+    };
     el.addEventListener("pointerdown", down);
     return () => el.removeEventListener("pointerdown", down);
   }, [gl, cam, controls]);
@@ -175,11 +168,44 @@ function Scene({
       [],
     );
   useEffect(() => {
-    cam.zoom = Math.min(size.width / 0.8, size.height / 0.57);
-    cam.position.set(0, 1, top ? 0.00001 : 0.55);
-    cam.lookAt(0, 0, 0);
+    const w = size.width,
+      h = size.height,
+      aspect = w / h;
+    cam.clearViewOffset();
+    cam.fov = preview ? 46 : 42;
+    const slope = Math.tan((cam.fov * Math.PI) / 360);
+    const pitch = top ? Math.PI / 2 - 0.0001 : 1.01;
+    const distance =
+      Math.max(0.39 / (slope * aspect), (0.29 * Math.sin(pitch)) / slope) +
+      0.25 * Math.cos(pitch);
+    if (preview) {
+      const wide = w > 720,
+        offset = wide ? Math.min(400, w * 0.38) / 2 : 0;
+      const d = Math.max(0.58, 0.48 / ((slope * (w - offset * 2)) / h));
+      cam.position.set(0.19 * d, 0.48 * d, 0.92 * d);
+      cam.lookAt(0, 0.105 * d, 0);
+      cam.setViewOffset(w, h, -offset, 0, w, h);
+    } else {
+      const previous = cam.position.clone();
+      cam.position.set(
+        0,
+        distance * Math.sin(pitch),
+        distance * Math.cos(pitch),
+      );
+      cam.lookAt(0, 0, 0);
+      fly.current =
+        lastView.current !== top && !effects.reduce
+          ? {
+              from: previous,
+              to: cam.position.clone(),
+              start: performance.now(),
+            }
+          : null;
+      lastView.current = top;
+      invalidate();
+    }
     cam.updateProjectionMatrix();
-  }, [size, cam, top]);
+  }, [size, cam, top, preview]);
   useEffect(() => () => map.dispose(), [map]);
   const flash = useRef<T.Mesh<T.RingGeometry, T.MeshBasicMaterial>>(null),
     seen = useRef(game.impact.count),
@@ -193,6 +219,18 @@ function Scene({
     age.current = 1;
   }, [game]);
   useFrame((_, delta) => {
+    const transition = fly.current;
+    if (transition) {
+      const t = Math.min(1, (performance.now() - transition.start) / 320);
+      cam.position.lerpVectors(
+        transition.from,
+        transition.to,
+        t * t * (3 - 2 * t),
+      );
+      cam.lookAt(0, 0, 0);
+      if (t >= 1) fly.current = null;
+      else _.invalidate();
+    }
     if (!paused) game.advance(delta);
     if (game.status() === "Moving" && !paused) _.invalidate();
     const f = flash.current!;
@@ -214,9 +252,10 @@ function Scene({
       let obj = bodies.current[k];
       obj.position.copy(b.translation());
       obj.quaternion.copy(b.rotation());
+      if (preview) obj.rotation.y = k ? -0.42 : 0.25;
       obj.visible = !game.out[k];
     });
-    arrow.visible = showAim ?? game.status() === "Ready";
+    arrow.visible = !preview && (showAim ?? game.status() === "Ready");
     arrow.position
       .set(s * half, 0.009, 0)
       .applyQuaternion(bodies.current[i].quaternion)
@@ -230,7 +269,10 @@ function Scene({
         <ringGeometry args={[0.91, 1, 48]} />
         <meshBasicMaterial transparent color="#fffce1" depthWrite={false} />
       </mesh>
-      <hemisphereLight args={["#fff8ea", "#927556", 1.35]} />
+      <Classroom gold={opt.gold} />
+      <hemisphereLight
+        args={[opt.gold ? "#ffd2ac" : "#fff8ea", "#927556", 1.55]}
+      />
       <directionalLight
         position={[0.2, 0.1, -0.6]}
         intensity={0.7}
@@ -238,8 +280,11 @@ function Scene({
       />
       <directionalLight
         position={[-0.3, 0.6, 0.3]}
-        intensity={2}
-        castShadow
+        color={opt.gold ? "#ffae62" : "#fff6e1"}
+        intensity={2.25}
+        castShadow={!opt.low}
+        shadow-camera-near={0.01}
+        shadow-camera-far={2}
         shadow-mapSize={size.width < 600 ? [512, 512] : [1024, 1024]}
         shadow-camera-left={-0.5}
         shadow-camera-right={0.5}
@@ -257,7 +302,16 @@ function Scene({
             if (r) bodies.current[k] = r;
           }}
         >
-          <Pen i={k} kit={game.kit} />
+          <Instrument ink={opt.ink[k]} style={opt.pen[k]} kit={game.kit} />
+          <mesh rotation-x={-Math.PI / 2} position-y={-0.0056}>
+            <planeGeometry args={[0.144, 0.013]} />
+            <meshBasicMaterial
+              transparent
+              opacity={0.21}
+              color="#361909"
+              depthWrite={false}
+            />
+          </mesh>
           {debug && (
             <mesh>
               <boxGeometry args={[0.145, 0.012, 0.012]} />
@@ -313,6 +367,7 @@ function Online({ exit }: { exit: () => void }) {
   return <Room exit={exit} />;
 }
 function Room({ exit }: { exit: () => void }) {
+  const opt = useContext(Options);
   const [game] = useState(create),
     [socket] = useState(() => io({ autoConnect: false, forceNew: true })),
     [state, set] = useState<State | null>(null),
@@ -408,6 +463,7 @@ function Room({ exit }: { exit: () => void }) {
         >
           {state ? "End room" : "Back"}
         </button>
+        <Ambience />
         <Settings />
       </header>
       {note && <p role="status">{note}</p>}
@@ -448,11 +504,10 @@ function Room({ exit }: { exit: () => void }) {
           </nav>
           <section>
             <Canvas
-              orthographic
               frameloop="demand"
-              shadows
-              dpr={[1, 1.5]}
-              camera={{ position: [0, 1, 0.55], near: 0.01, far: 5 }}
+              shadows={!opt.low}
+              dpr={opt.low ? 1 : [1, 1.5]}
+              camera={{ position: [0, 1, 0.55], near: 0.01, far: 12 }}
             >
               <Scene
                 game={game}
@@ -541,20 +596,251 @@ function Room({ exit }: { exit: () => void }) {
   );
 }
 
+const RoomSound = createContext<{ on: boolean; toggle: (v: boolean) => void }>({
+  on: false,
+  toggle: () => {},
+});
 function App() {
-  const [online, go] = useState(false);
-  return online ? (
-    <Online exit={() => go(false)} />
-  ) : (
-    <Local enter={() => go(true)} />
+  const [on, toggle] = useState(false);
+  useEffect(() => () => ambience(false), []);
+  const [opt, set] = useState(initial),
+    [route, go] = useState("Home");
+  return (
+    <RoomSound.Provider value={{ on, toggle }}>
+      <Options.Provider value={opt}>
+        {route === "Home" ? (
+          <Home set={set} play={go} />
+        ) : route === "Online" ? (
+          <Online exit={() => go("Home")} />
+        ) : (
+          <Local
+            first={route}
+            home={() => go("Home")}
+            enter={() => go("Online")}
+          />
+        )}
+      </Options.Provider>
+    </RoomSound.Provider>
   );
 }
-function Local({ enter }: { enter: () => void }) {
+function Home({
+  set,
+  play,
+}: {
+  set: (v: typeof initial) => void;
+  play: (v: string) => void;
+}) {
+  const opt = useContext(Options),
+    [mode, pick] = useState("Solo"),
+    [difficulty, choose] = useState("Medium"),
+    [edit, select] = useState(-1);
+  const [game] = useState(create),
+    controls = useRef(() => {});
+  useEffect(
+    () => () => {
+      setTimeout(() => game.world.free(), 500);
+    },
+    [game],
+  );
+  function change(field: "names" | "pen" | "ink", value: string | number) {
+    const values = [...opt[field]];
+    values[edit] = value;
+    set({ ...opt, [field]: values });
+  }
+  const modes = ["Solo", "Local", "Online", "Arcade", "Practice"];
+  return (
+    <div className="home">
+      <div className="vista">
+        <Canvas
+          frameloop="demand"
+          shadows={!opt.low}
+          dpr={opt.low ? 1 : [1, 1.5]}
+          camera={{ near: 0.01, far: 12 }}
+        >
+          <Scene
+            preview
+            game={game}
+            i={0}
+            a={0}
+            p={0}
+            s={0}
+            controls={controls}
+            top={false}
+            debug={false}
+            paused
+            update={() => {}}
+          />
+        </Canvas>
+      </div>
+      <div className="sheet">
+        <div className="kicker">
+          <span>AFTER SCHOOL</span>
+          <Settings />
+        </div>
+        <h1>
+          PEN FIGHT <i>3D</i>
+        </h1>
+        {edit < 0 ? (
+          <>
+            <h3>Game mode</h3>
+            <div className="modes">
+              {modes.map((v, k) => (
+                <button
+                  key={v}
+                  aria-pressed={mode === v}
+                  onClick={() => pick(v)}
+                >
+                  {["Solo AI", "2 players", "Online", "Arcade", "Practice"][k]}
+                </button>
+              ))}
+            </div>
+            {mode === "Solo" ? (
+              <>
+                <h3>Difficulty</h3>
+                <div className="choices">
+                  {["Easy", "Medium", "Hard"].map((v) => (
+                    <button
+                      key={v}
+                      aria-pressed={difficulty === v}
+                      onClick={() => choose(v)}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p>
+                {
+                  (
+                    {
+                      Local: "Take turns on one device.",
+                      Online: "Create or join a room with a code.",
+                      Arcade: "Local duel with gear, powers and unlocks.",
+                      Practice: "Try either pen and fine-tune your shots.",
+                    } as Record<string, string>
+                  )[mode]
+                }
+              </p>
+            )}
+            <h3>Players & pens</h3>
+            <div className="choices">
+              {[0, 1].map((n) => (
+                <button className="player" key={n} onClick={() => select(n)}>
+                  <span style={{ background: inks[opt.ink[n]] }} />
+                  {opt.names[n].trim() || ["Blue", "Red"][n]}
+                  <small>{styles[opt.pen[n]]} ↗</small>
+                </button>
+              ))}
+            </div>
+            <h3>Lighting</h3>
+            <div className="choices">
+              {["Daylight", "Sunset"].map((v, n) => (
+                <button
+                  key={v}
+                  aria-pressed={+opt.gold === n}
+                  onClick={() => set({ ...opt, gold: !!n })}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <button
+              className="launch"
+              onClick={() => play(mode === "Solo" ? difficulty : mode)}
+            >
+              {mode === "Online" ? "Online rooms" : "Start game"} <span>→</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <h3>Player {edit + 1} · Local name</h3>
+            <input
+              aria-label="Player name"
+              maxLength={10}
+              value={opt.names[edit]}
+              onChange={(e) => change("names", e.target.value)}
+            />
+            <h3>Pen design</h3>
+            <div className="modes">
+              {styles.map((v, n) => (
+                <button
+                  key={v}
+                  aria-pressed={opt.pen[edit] === n}
+                  onClick={() => change("pen", n)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <h3>Barrel color</h3>
+            <div className="choices">
+              {inks.map((c, n) => (
+                <button
+                  key={c}
+                  aria-label={
+                    ["Blue", "Red", "Green", "Purple", "Amber", "Black"][n]
+                  }
+                  disabled={opt.ink[1 - edit] === n}
+                  style={{ background: c, color: "white" }}
+                  onClick={() => change("ink", n)}
+                >
+                  {opt.ink[edit] === n ? "✓" : " "}
+                </button>
+              ))}
+            </div>
+            <p>
+              Designs are cosmetic and visible on this device. Online seats stay
+              Blue and Red.
+            </p>
+            <button className="launch" onClick={() => select(-1)}>
+              Done
+            </button>
+          </>
+        )}
+        <div className="choices options">
+          <button
+            aria-pressed={opt.low}
+            onClick={() => set({ ...opt, low: !opt.low })}
+          >
+            Graphics · {opt.low ? "Eco" : "High"}
+          </button>
+          <Ambience />
+        </div>
+      </div>
+    </div>
+  );
+}
+function Ambience() {
+  const { on, toggle } = useContext(RoomSound);
+  return (
+    <button
+      aria-pressed={on}
+      onClick={() => {
+        ambience(!on);
+        toggle(!on);
+      }}
+    >
+      Room sound · {on ? "On" : "Off"}
+    </button>
+  );
+}
+function Local({
+  enter,
+  home,
+  first,
+}: {
+  enter: () => void;
+  home: () => void;
+  first: string;
+}) {
+  const opt = useContext(Options);
+  const names = opt.names.map((n, k) => n.trim() || ["Blue", "Red"][k]);
   const [stars, reward] = useState(loadStars),
     [ability, arm] = useState(""),
     [temporary, temp] = useState(false);
 
-  const [level, setLevel] = useState("Medium");
+  const [level, setLevel] = useState(first);
   const [round, setRound] = useState(1),
     [score, setScore] = useState([0, 0]),
     [i, select] = useState(0),
@@ -564,7 +850,7 @@ function Local({ enter }: { enter: () => void }) {
     [debug, toggle] = useState(false),
     [status, update] = useState("Moving"),
     [result, end] = useState(""),
-    [practice, mode] = useState(false),
+    [practice, mode] = useState(first === "Practice"),
     [top, view] = useState(false),
     [paused, pause] = useState(false);
   const pending = useRef(false),
@@ -574,12 +860,12 @@ function Local({ enter }: { enter: () => void }) {
       id: number;
       s: number;
       scale: number;
-      cos: number;
+      origin: T.Vector3;
     }>(null);
   const controls = useRef<
-    (el: HTMLCanvasElement, c: T.OrthographicCamera) => void
+    (el: HTMLCanvasElement, c: T.PerspectiveCamera) => void
   >(() => {});
-  const [playing, replace] = useState(create);
+  const [playing, replace] = useState(() => create(0, 0, first === "Arcade"));
   useEffect(() => {
     return () => {
       const old = playing;
@@ -654,10 +940,15 @@ function Local({ enter }: { enter: () => void }) {
       }
     }
     setScore(n.score);
-    end(n.result);
+    end(
+      n.result.replace(
+        /^(Blue|Red) wins/,
+        (_, color) => names[color === "Blue" ? 0 : 1] + " wins",
+      ),
+    );
     if (!n.result) choose(n.turn);
   }
-  const camera = useRef<T.OrthographicCamera | null>(null);
+  const camera = useRef<T.PerspectiveCamera | null>(null);
   controls.current = (_, cam) => {
     camera.current = cam;
   };
@@ -694,18 +985,36 @@ function Local({ enter }: { enter: () => void }) {
       id: e.pointerId,
       s: point,
       scale: Math.min(145, rect.width * 0.23),
-      cos: top ? 1 : 0.876,
+      origin: surface(e),
     };
+  }
+  function surface(e: React.PointerEvent) {
+    const r = e.currentTarget.getBoundingClientRect(),
+      ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((e.clientX - r.left) * 2) / r.width - 1,
+        1 - ((e.clientY - r.top) * 2) / r.height,
+      ),
+      camera.current!,
+    );
+    return (
+      ray.ray.intersectPlane(
+        new T.Plane(new T.Vector3(0, 1, 0), -0.006),
+        new T.Vector3(),
+      ) || new T.Vector3()
+    );
   }
   function move(e: React.PointerEvent, release = false) {
     let d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     if (release) drag.current = null;
     let x = d.x - e.clientX,
-      y = (e.clientY - d.y) / d.cos,
+      y = e.clientY - d.y,
       l = Math.hypot(x, y);
     if (l < 8) return;
-    let deg = Math.round((Math.atan2(x, y) * 180) / Math.PI),
+    const v = surface(e).sub(d.origin);
+    let deg = Math.round((Math.atan2(-v.x, v.z) * 180) / Math.PI),
       pow = Math.max(5, Math.min(100, Math.round((l / d.scale) * 100)));
     aim(deg);
     power(pow);
@@ -756,7 +1065,8 @@ function Local({ enter }: { enter: () => void }) {
             </option>
           ))}
         </select>
-        <button onClick={() => reset()}>↺ Reset</button>
+        <button onClick={home}>Menu</button>
+        <button onClick={() => reset()}>Reset</button>
         <Settings />
       </header>
       {arcade && (
@@ -796,7 +1106,9 @@ function Local({ enter }: { enter: () => void }) {
         </div>
       )}
       <nav>
-        <strong>Blue　{score[0]}</strong>
+        <strong style={{ borderColor: inks[opt.ink[0]] }}>
+          {names[0]}　{score[0]}
+        </strong>
         <span aria-live="polite">
           {practice ? "Practice" : "Round " + round + " · First to 3"}
           <br />
@@ -806,11 +1118,12 @@ function Local({ enter }: { enter: () => void }) {
               : bot && canAct
                 ? "AI aiming…"
                 : ready
-                  ? (i ? "Red" : "Blue") + " to flick"
+                  ? names[i] + " to flick"
                   : "In motion")}
         </span>
-        <strong>
-          {score[1]}　{practice || arcade || level === "Local" ? "Red" : "AI"}
+        <strong style={{ borderColor: inks[opt.ink[1]] }}>
+          {score[1]}　
+          {practice || arcade || level === "Local" ? names[1] : "AI"}
         </strong>
       </nav>
       <section
@@ -822,10 +1135,10 @@ function Local({ enter }: { enter: () => void }) {
       >
         <Canvas
           frameloop="demand"
-          orthographic
-          shadows
-          dpr={[1, 1.5]}
-          camera={{ position: [0, 1, 0.55], near: 0.01, far: 5 }}
+
+          shadows={!opt.low}
+          dpr={opt.low ? 1 : [1, 1.5]}
+          camera={{ position: [0, 1, 0.55], near: 0.01, far: 12 }}
           fallback={<p>Enable WebGL 2 to play.</p>}
         >
           <Scene
@@ -886,7 +1199,7 @@ function Local({ enter }: { enter: () => void }) {
       )}
       <div className="hint">
         {bot
-          ? "Red plays automatically. You control Blue."
+          ? `AI is aiming. You control ${names[0]}.`
           : "Pull back on your pen, then release to flick."}
       </div>
       <footer>
@@ -945,6 +1258,7 @@ function Local({ enter }: { enter: () => void }) {
           />{" "}
           Colliders
         </label>
+        <Ambience />
         <button onClick={() => view(!top)}>
           {top ? "Angled" : "Top view"}
         </button>

@@ -62,3 +62,25 @@ export function Settings() {
     </>
   );
 }
+let room: AudioContext | undefined;
+export function ambience(active: boolean) {
+  if (!active) {
+    if (room) void room.close();
+    room = undefined;
+    return;
+  }
+  if (room) return;
+  const context = (room = new AudioContext()),
+    noise = context.createBuffer(1, context.sampleRate * 4, context.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const fan = context.createBufferSource(),
+    filter = context.createBiquadFilter(),
+    volume = context.createGain();
+  fan.buffer = noise;
+  fan.loop = true;
+  filter.frequency.value = 430;
+  volume.gain.value = 0.058;
+  fan.connect(filter).connect(volume).connect(context.destination);
+  fan.start();
+}

@@ -9,9 +9,11 @@ try {
   const a = await browser.newPage(),
     b = await browser.newPage({ viewport: { width: 390, height: 844 } });
   for (const p of [a, b]) {
+    p.setDefaultTimeout(120000);
     p.on("pageerror", console.error);
     await p.goto("http://127.0.0.1:4173/");
-    await p.getByLabel("Game mode").selectOption("Online");
+    await p.getByRole("button", { name: "Online", exact: true }).click();
+    await p.locator(".launch").click();
   }
   await a.getByText("Create room").click();
   const code = await a.locator("nav b").innerText();

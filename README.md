@@ -1,8 +1,8 @@
 <div align="center">
 
-# Pen Fight 3D
+# Pen Fight 3D · Classroom Edition
 
-**A tabletop showdown, reimagined in 3D.**
+**After school, the desk becomes an arena.**
 
 Flick a pen, control your shot, and knock your opponent off the desk.
 Play against AI, challenge someone beside you, or share an online room code.
@@ -13,7 +13,15 @@ Play against AI, challenge someone beside you, or share an online room code.
 
 </div>
 
-![Pen Fight 3D desktop gameplay showing the blue and red pens, wooden arena, score and flick controls](docs/images/gameplay-desktop.jpg)
+![Classroom Edition match setup with a live desk preview](docs/images/classroom.jpg)
+
+## What's new in V2
+
+Choose Daylight or Sunset in a 3D classroom, then dress each pen in a different color and design. Ballpoint, Gel, Fountain and Pencil share the same competitive hitbox. Arcade gear still determines mass. Local names, finishes and lighting are session preferences. Online players keep their Blue and Red seats, and each browser renders its own finishes.
+
+![A sunset duel with a fountain pen and a ballpoint](docs/images/gameplay-desktop.jpg)
+
+Eco mode lowers pixel density on high-resolution screens and disables dynamic shadows. Turn on Room sound for a synthesized fan hum. Switch between angled and overhead cameras during local play. The reduced-motion setting skips the camera transition.
 
 ## About the game
 
@@ -44,7 +52,7 @@ The objective is simple: **knock your opponent's pen off the table before yours 
 
 <table>
 <tr>
-<td width="36%"><img src="docs/images/gameplay-mobile.png" alt="Actual mobile gameplay in a 390-pixel-wide browser" width="300"></td>
+<td width="36%"><img src="docs/images/gameplay-mobile-v2.jpg" alt="Actual mobile gameplay in a 390-pixel-wide browser" width="300"></td>
 <td>
 <h3>Play on a phone or desktop</h3>
 <p>The game has an adaptive interface and touch-friendly aiming, power and flick controls. The mobile-width and desktop browser gameplay flows were tested at 390 × 844 and 1366 × 768.</p>
@@ -55,7 +63,7 @@ The objective is simple: **knock your opponent's pen off the table before yours 
 
 ## How to play
 
-1. Open the [live game](https://pen-fight-3d-oi4q.onrender.com) and choose a game mode.
+1. Open the [live game](https://pen-fight-3d-oi4q.onrender.com) and choose a game mode, then press **Start game** or **Online rooms**.
 2. Pull backward from your pen and release to flick; pull from either end to apply spin. Alternatively use the angle, power and contact-point controls, then press **Flick**.
 3. Wait for both pens to stop moving. Knock the other pen off the table to earn a point.
 4. The first to three points wins. If both pens fall, the round is a draw. Round starters alternate; **Rematch** or **Reset** clears the score.
@@ -116,7 +124,7 @@ npm run build
 npm start
 ```
 
-Visit **http://localhost:4173**. This serves both the game and the multiplayer server. Open two browser windows to test Online mode locally.
+Visit **http://127.0.0.1:4173**. This serves both the game and the multiplayer server. Open two browser windows to test Online mode locally.
 
 For frontend development only, use `npm run dev`. For offline play after building, open `dist/index.html` directly in a WebGL 2 browser. The standalone HTML does not provide the multiplayer server.
 
@@ -151,6 +159,7 @@ npm run typecheck     # TypeScript
 npm test              # 17 unit tests
 npm run build         # Production bundle
 npm run test:e2e      # Mobile and desktop browser flows
+node tests/e2e/aim.mjs # Touch shots in both camera views
 ```
 
 With the local server running on port 4173:

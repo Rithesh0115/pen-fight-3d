@@ -2,7 +2,7 @@
 
 ## Play over the internet
 
-Open the [deployed web game](https://pen-fight-3d-oi4q.onrender.com) on two devices and select Online. The first player creates a room and shares its code privately; the second joins using that code. Both press Ready.
+Open the [deployed web game](https://pen-fight-3d-oi4q.onrender.com) on two devices and select Online, then Online rooms. The first player creates a room and shares its code privately; the second joins using that code. Both press Ready.
 
 ## Run locally
 Use Node 24. Clone or extract the project and open a terminal in the folder containing package.json. Run these commands in order.
@@ -11,7 +11,7 @@ Use Node 24. Clone or extract the project and open a terminal in the folder cont
     npm run build
     npm start
 
-Open http://127.0.0.1:4173/ in two browser windows. Select Online in both. Blue creates a room and shares the eight-character code privately. Red enters the code and joins. Both press Ready. Use aim, power and the strike point buttons, then Flick. Blue aims toward Red at 0°, Red toward Blue at 180°. Both confirm each next round or rematch. End room closes it for both.
+Open http://127.0.0.1:4173/ in two browser windows. Select Online and press Online rooms in both. Blue creates a room and shares the eight-character code privately. Red enters the code and joins. Both press Ready. Use aim, power and the strike point buttons, then Flick. Blue aims toward Red at 0°, Red toward Blue at 180°. Both confirm each next round or rematch. End room closes it for both.
 
 The downloadable HTML alone runs offline modes. Online requires the Node server. For two devices on a trusted home network, start with HOST set to 0.0.0.0 and open the computer's LAN IP on port 4173 on both devices. Windows PowerShell example
 

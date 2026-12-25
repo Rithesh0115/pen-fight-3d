@@ -1,0 +1,256 @@
+body {
+  background: #102433;
+  color: #fffaf0;
+}
+.home {
+  min-height: 100dvh;
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: clamp(16px, 3vw, 54px);
+  background: #f1dfbe;
+}
+.vista {
+  position: absolute;
+  inset: 0;
+}
+.sheet {
+  position: relative;
+  width: min(368px, 36vw);
+  padding: clamp(16px, 2vw, 28px);
+  background:
+    linear-gradient(#fffdf4ef, #fff8e9),
+    repeating-linear-gradient(#4d82a1 0 1px, transparent 1px 25px);
+  border-radius: 22px;
+  box-shadow:
+    0 14px 45px #40281750,
+    0 5px #d7bea2;
+  color: #17344a;
+  animation: arrive 0.4s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.kicker,
+.choices,
+.launch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.21em;
+  color: #087369;
+}
+.sheet h1 {
+  font:
+    bold italic clamp(29px, 3.3vw, 44px)/1 Arial,
+    sans-serif;
+  letter-spacing: -0.065em;
+  margin: 6px 0 16px;
+  white-space: nowrap;
+  -webkit-text-stroke: 1.2px;
+}
+.sheet h1 i {
+  color: #e8522e;
+}
+.sheet h3 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin: 16px 0 7px;
+}
+.sheet button:not(dialog button),
+.sheet > input {
+  margin: 0;
+  border: 1px solid #d7d8ce;
+  background: #fffef9;
+  color: #244257;
+  flex: 1;
+  min-width: 0;
+  padding: 11px 4px;
+  font-size: 13px;
+}
+.sheet > input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+}
+.sheet .kicker button.settings {
+  flex: none;
+  padding: 4px 8px;
+  font-size: 18px;
+}
+.sheet button[aria-pressed="true"] {
+  background: #174459;
+  color: white;
+  border-color: #174459;
+}
+.modes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.modes button {
+  grid-column: span 2;
+}
+.modes button:nth-child(n + 4),
+.modes:has(:nth-child(4):last-child) button {
+  grid-column: span 3;
+}
+.sheet button.player {
+  text-align: left;
+  padding: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player span {
+  float: left;
+  width: 7px;
+  height: 34px;
+  border-radius: 5px;
+  margin: 1px 10px 0 2px;
+  transform: rotate(12deg);
+}
+.player small {
+  display: block;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.sheet button.launch,
+button.fire {
+  background: #ffca39;
+  color: #122d40;
+  font-weight: 900;
+  box-shadow: 0 3px #d08c18;
+}
+.sheet button.launch {
+  width: 100%;
+  padding: 11px 18px;
+  font-size: 18px;
+  margin-top: 19px;
+  border: 0;
+  border-radius: 12px;
+}
+.launch span {
+  font-size: 23px;
+}
+.sheet .options button {
+  background: transparent;
+  color: #466070;
+  border: 0;
+  font-size: 11px;
+  padding: 10px 0 0;
+}
+.options {
+  margin-top: 5px;
+}
+.sheet p {
+  font-size: 14px;
+}
+section {
+  border-radius: 18px;
+  overflow: hidden;
+  isolation: isolate;
+}
+section canvas {
+  filter: none;
+}
+nav {
+  margin: 8px auto;
+}
+nav strong {
+  max-width: 36%;
+  overflow-wrap: anywhere;
+}
+header em {
+  color: #ffce46;
+}
+header b:before {
+  background: #ffce46;
+  box-shadow: 0.38em 0 #ef6d3f;
+}
+footer,
+dialog,
+.room {
+  background: #193748;
+  border-color: #ffffff24;
+}
+.room {
+  padding: 24px;
+  border-radius: 20px;
+  width: 100%;
+}
+.room input {
+  min-width: 0;
+  width: 100%;
+}
+input {
+  accent-color: #ffca39;
+}
+article {
+  background: #0e2538b0;
+  backdrop-filter: blur(4px);
+}
+article b {
+  font-size: clamp(22px, 4vw, 44px);
+  color: #fff4d5;
+}
+footer button[aria-pressed="true"] {
+  background: #fff4d5;
+}
+@media (max-width: 720px) {
+  .home {
+    display: block;
+    padding: 0;
+  }
+  .vista {
+    position: relative;
+    height: clamp(220px, 34dvh, 380px);
+  }
+  .sheet {
+    width: 100%;
+    margin-top: -16px;
+    border-radius: 20px 20px 0 0;
+    padding: 14px 18px 24px;
+    min-height: calc(66dvh + 16px);
+  }
+  .sheet h3 {
+    margin: 10px 0 5px;
+  }
+  .sheet h1 {
+    margin: 0 0 6px;
+    font-size: 34px;
+  }
+  .sheet button:not(dialog button) {
+    padding: 9px 3px;
+  }
+  .sheet button.launch {
+    padding: 10px 16px;
+    margin-top: 14px;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+  header b {
+    font-size: 14px;
+  }
+  aside button {
+    font-size: 11px;
+  }
+  aside {
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    animation: none;
+  }
+}
