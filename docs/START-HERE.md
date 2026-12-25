@@ -1,5 +1,5 @@
 # Pen Fight 3D • Online rooms
-Use Node 24. Extract the project and open a terminal in the folder containing package.json. Run these commands in order.
+Use Node 24. Clone or extract the project and open a terminal in the folder containing package.json. Run these commands in order.
 
     npm ci
     npm run build
@@ -14,4 +14,4 @@ The downloadable HTML alone runs offline modes. Online requires the Node server.
 
 For internet access deploy one persistent Node process behind HTTPS with Socket.IO support, HOST=0.0.0.0, PORT supplied by the host and ORIGIN set to the full public HTTPS origin without a trailing slash. No hosting was provisioned. Avoid publishing private codes. Rooms are in memory. Restarting loses them. Brief disconnections in the same tab can resume for up to two minutes. Reloading loses the seat token. Connected rooms expire after 15 minutes without a command. The server runs fixed physics ticks and sends poses at about 30 Hz. No interpolation, matchmaking or public production load testing yet.
 
-With the server running on the default port, run npm run rooms in a second terminal for protocol tests. Run node duel.mjs for the two-browser flow on Linux. Run npm test for physics, scoring, AI and arcade tests.
+With the server running on the default port, run npm run rooms in a second terminal for protocol tests. Run npm run duel for the two-browser flow on Linux. Run npm test for physics, scoring, AI and arcade tests.

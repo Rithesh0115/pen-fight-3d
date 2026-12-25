@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import sample from "./impact.wav";
+import sample from "../assets/impact.wav";
 const clip = new Audio(sample);
 export const effects = {
   volume: 0,

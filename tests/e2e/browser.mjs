@@ -12,7 +12,7 @@ try {
       hasTouch: width === 390,
     });
     page.on("pageerror", console.error);
-    await page.goto(new URL("dist/index.html", import.meta.url).href);
+    await page.goto(new URL("../../dist/index.html", import.meta.url).href);
     const wait = async (t) =>
       page.locator("nav").filter({ hasText: t }).waitFor({ timeout: 60000 });
     await wait("Blue to flick");

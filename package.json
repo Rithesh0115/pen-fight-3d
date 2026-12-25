@@ -7,11 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc",
-    "lint": "prettier --check *.ts *.tsx *.css *.mjs",
-    "test:e2e": "node browser.mjs",
-    "start": "node --import tsx server.mjs",
-    "rooms": "node rooms.mjs",
-    "duel": "node duel.mjs"
+    "lint": "prettier --check \"src/**/*.{ts,tsx,css}\" \"server/**/*.mjs\" \"tests/**/*.{ts,mjs}\" vite.config.ts",
+    "test:e2e": "node tests/e2e/browser.mjs",
+    "start": "node --import tsx server/index.mjs",
+    "rooms": "node tests/integration/rooms.mjs",
+    "duel": "node tests/e2e/duel.mjs"
   },
   "keywords": [],
   "author": "",

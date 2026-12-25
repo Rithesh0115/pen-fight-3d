@@ -1,7 +1,7 @@
 import { test, expect, beforeAll } from "vitest";
 import R from "@dimforge/rapier3d-compat";
-import { create } from "./physics";
-import { plan } from "./ai";
+import { create } from "../../src/game/physics";
+import { plan } from "../../src/game/ai";
 beforeAll(async () => {
   await R.init();
 });

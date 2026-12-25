@@ -3,8 +3,8 @@ import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Server } from "socket.io";
-import { create, R } from "./physics.ts";
-import { resolve } from "./rules.ts";
+import { create, R } from "../src/game/physics.ts";
+import { resolve } from "../src/game/rules.ts";
 await R.init();
 const html = readFileSync("dist/index.html"),
   packed = gzipSync(html, { level: 6 }),

@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
-import { create, half, radius } from "./physics";
+import { create, half, radius } from "../game/physics";
 import "./style.css";
 import { Settings, effects, clack } from "./sound";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -280,9 +280,9 @@ function Scene({
     </>
   );
 }
-import { resolve } from "./rules";
-import { plan } from "./ai";
-import { kits, arenas, loadStars } from "./arcade";
+import { resolve } from "../game/rules";
+import { plan } from "../game/ai";
+import { kits, arenas, loadStars } from "../game/arcade";
 import { io } from "socket.io-client";
 type State = {
   code: string;

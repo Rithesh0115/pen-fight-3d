@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { resolve } from "./rules";
+import { resolve } from "../../src/game/rules";
 test("turn passes after miss", () =>
   expect(resolve([0, 0], 0, [false, false]).turn).toBe(1));
 test("double exit draw", () =>
