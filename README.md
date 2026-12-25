@@ -1,50 +1,189 @@
+<div align="center">
+
 # Pen Fight 3D
-Open the generated `dist/index.html` in a WebGL 2 browser. Choose Easy, Medium or Hard to play Blue against the red AI. Medium is the default. Local shares one screen between two people. Switching modes resets scores. Blue starts. Pull backward from your pen and release. Pull from either end for spin. Alternatively adjust the angle (0° toward the far edge), power and contact point, then Flick. A short tap cancels. Wait for motion to finish.
 
-An exit gives the other player a point. Two exits draw. Round starters alternate. First to three wins. Rematch and Reset clear scores. Practice starts a fresh session and allows switching pens. Top view changes the camera. Colliders displays approximate physical shapes.
+**A tabletop showdown, reimagined in 3D.**
 
-## Development
-Node 24, npm ci, npm run dev. npm run build embeds assets in dist/index.html. Run npm run typecheck, npm run lint (format check), npm test and npm run test:e2e (Linux Chromium via Sparticuz). Read [the release and deployment guide](docs/RELEASE.md) for build and deployment steps.
+Flick a pen, control your shot, and knock your opponent off the desk.
+Play against AI, challenge someone beside you, or share an online room code.
 
-React Three Fiber draws the scene. Direct Rapier WASM owns the simulation in `src/game/physics.ts`. Flat-sided box contacts approximate the barrel. Decorative clips and tips are visual. `src/game/rules.ts` resolves settled shots. The game runs locally without accounts.
+[**Play the game ↗**](https://pen-fight-3d.onrender.com) · [How to play](#how-to-play) · [Run locally](#run-locally)
 
-Easy and Medium vary angle error and shot strength. Hard evaluates up to seven candidate shots from copied poses in temporary worlds, favoring opponent exits and avoiding self exits. These predictions use a bounded simulation horizon and are approximate. The live game applies one legal center strike. No competitor gets extra force.
+`React` · `TypeScript` · `Three.js` · `Rapier` · `Socket.IO`
 
-## Arcade
-Choose Arcade in the mode menu for a shared-device match. Both sides use the selected gear. Changing either selector starts a new match. Classroom uses standard friction, Neon rink slides further, Felt club has higher friction. Sprint is lighter, Titan heavier. Each player may arm either Boost (25% extra impulse) or Brake (higher linear damping until the next shot) once per round. Tap again to disarm before firing.
+</div>
 
-Each scored Arcade round adds a shared star. One unlocks Titan and two unlock Felt club. Draws give no stars. Progress uses localStorage key pf.stars.v1. Browsers may isolate local HTML files by path or deny persistence. Keep the file in place and use the same browser. No cloud sync.
+![Pen Fight 3D desktop gameplay showing the blue and red pens, wooden arena, score and flick controls](docs/images/gameplay-desktop.jpg)
 
-Phase 7 adds rounded tabletop geometry, material and grip detail, shadows and an impact ring. Open the gear menu for impact volume and reduced motion. Sound starts muted. The bundled `src/assets/impact.wav` is original generated foley from Sound. The ring uses Rapier contacts and respects the system reduced-motion preference by default. Settings apply to the current session. See [the online-room guide](docs/START-HERE.md) for online room setup.
+## About the game
 
-## Repository structure
+Pen Fight 3D is a browser-based physics game inspired by the classic tabletop pen-fighting pastime. It combines real-time 3D rendering, simulated collisions, strategic AI, touch-friendly controls and room-based multiplayer in one project.
 
-| Directory | Responsibility |
-| --- | --- |
-| `src/client/` | 3D scene, controls, interface, styling and sound playback |
-| `src/game/` | Rapier physics, rules, AI strategy and arcade configuration |
-| `src/assets/` | Original impact sound and asset type declarations |
-| `server/` | Authoritative Socket.IO multiplayer server |
-| `tests/unit/` | Physics, rules, AI and arcade tests |
-| `tests/integration/` | Room protocol and reconnect checks |
-| `tests/e2e/` | Desktop, mobile-width and two-browser gameplay checks |
-| `docs/` | GitHub setup, online play and deployment guides |
-| `.github/workflows/` | Automated build and test checks |
+The objective is simple: **knock your opponent's pen off the table before yours falls.** The first player to win three rounds wins the match.
 
-Generated output lives in `dist/` and dependencies in `node_modules/`. Neither is committed.
+## Game modes
+
+| Mode | Experience |
+| :--- | :--- |
+| **AI** | Play against the computer on Easy, Medium or Hard difficulty. |
+| **Local** | Two players take turns on the same screen. |
+| **Arcade** | Experiment with different arenas, pen types, power-ups and unlocks. |
+| **Practice** | Experiment freely with aim, power, contact points and both pens. |
+| **Online** | Create or join a room and play against a friend on another device. |
+
+## Highlights
+
+- **Physics-driven gameplay:** simulated pen collisions, friction, momentum, rotation and table exits.
+- **Three difficulty levels:** Hard AI evaluates candidate shots with its own simulated physics worlds.
+- **Arcade progression:** three arena surfaces, three pen types, single-use Boost or Brake per round and locally saved unlocks.
+- **Responsive controls:** pointer or touch flicks, adjustable angle, power and strike point, and an alternate top-down camera.
+- **Real-time multiplayer:** Socket.IO rooms, ready states, a server-authoritative simulation, round synchronization and brief same-tab reconnects.
+- **Polished presentation:** detailed pen geometry, shadows, an impact effect, sound volume and reduced-motion controls.
+
+## Mobile experience
+
+<table>
+<tr>
+<td width="36%"><img src="docs/images/gameplay-mobile.png" alt="Actual mobile gameplay in a 390-pixel-wide browser" width="300"></td>
+<td>
+<h3>Play on a phone or desktop</h3>
+<p>The game has an adaptive interface and touch-friendly aiming, power and flick controls. The mobile-width and desktop browser gameplay flows were tested at 390 × 844 and 1366 × 768.</p>
+<p>A modern WebGL 2-capable browser is required. Actual performance depends on your device.</p>
+</td>
+</tr>
+</table>
+
+## How to play
+
+1. Open the [live game](https://pen-fight-3d.onrender.com) and choose a game mode.
+2. Pull backward from your pen and release to flick; pull from either end to apply spin. Alternatively use the angle, power and contact-point controls, then press **Flick**.
+3. Wait for both pens to stop moving. Knock the other pen off the table to earn a point.
+4. The first to three points wins. If both pens fall, the round is a draw. Round starters alternate; **Rematch** or **Reset** clears the score.
+
+<details>
+<summary><strong>Online multiplayer</strong></summary>
+
+Open Online mode on both devices. One player creates a room and shares the eight-character room code privately. The other joins with that code. Both players press Ready before the duel starts. Blue takes the first turn; the server resolves shots and synchronizes the result. Read the [online-room guide](docs/START-HERE.md) for connection and reconnect behavior.
+
+</details>
+
+<details>
+<summary><strong>Arcade and progression</strong></summary>
+
+Classroom uses standard friction; Neon rink slides farther; Felt club has higher friction. Sprint is lighter and Titan heavier. Both players use identical selected gear. Each player can arm either Boost (25% extra impulse) or Brake (higher damping until the next shot) once per round; tap again to disarm before firing. Each scored round awards a shared star, one unlocks Titan and two unlock Felt club. Draws award no stars. Progress is stored in your browser's localStorage and is not cloud-synced.
+
+</details>
+
+<details>
+<summary><strong>Controls and simulation notes</strong></summary>
+
+A short tap cancels a flick. With manual aiming, 0° points toward the far edge; use the contact point to control rotation. Practice lets you switch pens. Changing modes or selected Arcade gear resets the match. The Colliders view shows approximate physical shapes. Flat-sided box contacts approximate the barrel, while clips and tips are visual decorations. Easy and Medium vary shot strength and angle error. Hard evaluates up to seven candidate shots over a bounded horizon using copied poses; predictions are approximate, and no competitor receives extra force. The settings menu controls session impact volume (initially muted) and reduced motion (respects system preferences by default). The bundled impact sound is original generated foley.
+
+</details>
+
+## Technology stack
+
+| Layer | Tools |
+| :--- | :--- |
+| Frontend | React, TypeScript, CSS, Vite |
+| 3D rendering | Three.js, React Three Fiber |
+| Physics simulation | Rapier WASM |
+| Realtime backend | Node.js, Socket.IO |
+| Testing | Vitest, Playwright, headless Chromium |
+| Build and deployment | GitHub Actions, Docker, Render |
+
+### Architecture
+
+The client renders the 3D arena and handles controls. Offline modes simulate physics locally. For online matches, the server accepts legal actions, owns the authoritative physics and broadcasts state and results to both clients. Shared physics and rules live under `src/game/`.
+
+```text
+  Client A ─── Socket.IO ───┐
+                              ├── Node server ─── Shared physics & rules
+  Client B ─── Socket.IO ───┘
+
+  Offline client ──────────────── Shared physics & rules (local)
+```
 
 ## Run locally
 
-```sh
+**Prerequisites:** Node.js 24, npm and a modern WebGL 2 browser.
+
+```bash
+git clone https://github.com/Rithesh0115/pen-fight-3d.git
+cd pen-fight-3d
 npm ci
 npm run build
 npm start
 ```
 
-Visit http://127.0.0.1:4173/. Two windows can create and join a private Online room. Alternatively, `npm run dev` enables frontend-only Vite development.
+Visit **http://localhost:4173**. This serves both the game and the multiplayer server. Open two browser windows to test Online mode locally.
 
-## Documentation
+For frontend development only, use `npm run dev`. For offline play after building, open `dist/index.html` directly in a WebGL 2 browser. The standalone HTML does not provide the multiplayer server.
 
-- [Online-room setup](docs/START-HERE.md)
-- [Release and hosting](docs/RELEASE.md)
-- [Private GitHub setup](docs/GITHUB-SETUP.md)
+## Project structure
+
+```text
+pen-fight-3d/
+├── src/
+│   ├── client/          # 3D scene, UI, audio and controls
+│   ├── game/            # Physics, AI, arcade config and rules
+│   └── assets/          # Original sound assets
+├── server/              # Socket.IO multiplayer engine
+├── tests/
+│   ├── unit/            # Physics, AI, arcade and rules
+│   ├── integration/     # Room protocol and reconnection
+│   └── e2e/             # Browser and multiplayer duels
+├── docs/                # Guides and gameplay screenshots
+├── .github/workflows/   # Automated build checks
+├── Dockerfile
+├── index.html
+├── package.json
+└── vite.config.ts
+```
+
+The build output (`dist/`) and installed dependencies (`node_modules/`) are excluded from Git.
+
+## Tests and quality checks
+
+```bash
+npm run lint          # Formatting
+npm run typecheck     # TypeScript
+npm test              # 17 unit tests
+npm run build         # Production bundle
+npm run test:e2e      # Mobile and desktop browser flows
+```
+
+With the local server running on port 4173:
+
+```bash
+npm run rooms         # Multiplayer room integration tests
+npm run duel          # Two-browser online match
+```
+
+GitHub Actions runs installation, formatting, type checking, unit tests and production builds on pushes and pull requests to `main`. [View build checks](https://github.com/Rithesh0115/pen-fight-3d/actions).
+
+## Deployment and documentation
+
+The [live game](https://pen-fight-3d.onrender.com) is hosted as a Render Node web service using the repository's Dockerfile. It serves the frontend and Socket.IO from the same origin. If deploying to a free service, the first visit after inactivity may take time to start.
+
+For HTTPS multiplayer, set `ORIGIN` to the exact external website origin (no trailing slash), `HOST=0.0.0.0`, and use the hosting provider's `PORT`. The health-check endpoint is `/healthz`.
+
+| Guide | Details |
+| :--- | :--- |
+| [Online room setup](docs/START-HERE.md) | Joining, reconnecting and testing rooms |
+| [Release and hosting](docs/RELEASE.md) | Build, Docker and hosting configuration |
+| [GitHub setup](docs/GITHUB-SETUP.md) | Source access and automated checks |
+
+### Current limitations
+
+Multiplayer rooms are in memory and are cleared when the server restarts. Room codes are invitations, not account authentication; there is no public matchmaking, database, account system or cloud-synced Arcade progression. A private source repository does not make a public deployment access-controlled.
+
+---
+
+<div align="center">
+
+Built as an original web game project by **Rithesh**.
+
+[Play Pen Fight 3D](https://pen-fight-3d.onrender.com)
+
+</div>

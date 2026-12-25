@@ -1,6 +1,6 @@
 # Private GitHub setup
 
-The project is hosted in the private repository [Rithesh0115/pen-fight-3d](https://github.com/Rithesh0115/pen-fight-3d). Keep repository visibility private unless the owner explicitly approves a change.
+The source is maintained in the private repository [Rithesh0115/pen-fight-3d](https://github.com/Rithesh0115/pen-fight-3d). Keep repository visibility private unless the owner explicitly approves a change.
 
 ## Get the source
 
@@ -20,4 +20,4 @@ GitHub Actions runs dependency installation, formatting checks, TypeScript check
 
 ## Hosting
 
-GitHub Pages is static hosting. Offline AI, Local, Arcade and Practice can run from the built HTML. Online multiplayer requires the persistent Node server. See [RELEASE.md](RELEASE.md) for deployment details. Room codes are invitations, not authentication. Keep the repository and any hosted game access-controlled. There is no public publishing workflow.
+GitHub Pages is static hosting. Offline AI, Local, Arcade and Practice can run from the built HTML. Online multiplayer requires the persistent Node server. See [RELEASE.md](RELEASE.md) for deployment details. The owner has deployed a playable web service on [Render](https://pen-fight-3d.onrender.com). The repository remains private, but the Render game link is publicly reachable unless separate access controls are configured. Room codes are invitations, not authentication. The GitHub Actions workflow checks the build rather than publishing the website; Render handles deployment from the linked repository.
