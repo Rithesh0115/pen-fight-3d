@@ -1,0 +1,43 @@
+{
+  "name": "pen-fight-3d",
+  "version": "1.0.0",
+  "description": "Three-dimensional tabletop pen duels with private Socket.IO rooms",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc",
+    "lint": "prettier --check *.ts *.tsx *.css *.mjs",
+    "test:e2e": "node browser.mjs",
+    "start": "node --import tsx server.mjs",
+    "rooms": "node rooms.mjs",
+    "duel": "node duel.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.19.3",
+    "socket.io": "^4.8.4",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^143.0.4",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/rapier": "^2.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.180.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "socket.io-client": "^4.8.4",
+    "three": "^0.180.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^4.1.12"
+  },
+  "private": true
+}
