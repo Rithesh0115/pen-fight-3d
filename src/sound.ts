@@ -2,6 +2,17 @@ export class AudioRoom {
   context?: AudioContext;
   main?: GainNode;
   volume = 0;
+  weather = 1;
+  airFilter?: BiquadFilterNode;
+  light(time: number) {
+    this.weather = time;
+    if (this.airFilter)
+      this.airFilter.frequency.setTargetAtTime(
+        time === 2 ? 2600 : 420,
+        this.context!.currentTime,
+        0.08,
+      );
+  }
   buffer?: AudioBuffer;
   setVolume(n: number) {
     this.volume = n;
@@ -31,7 +42,8 @@ export class AudioRoom {
     air.buffer = buffer;
     air.loop = true;
     filter.type = "lowpass";
-    filter.frequency.value = 420;
+    this.airFilter = filter;
+    filter.frequency.value = this.weather === 2 ? 2600 : 420;
     level.gain.value = 0.043;
     air.connect(filter).connect(level).connect(out);
     air.start();

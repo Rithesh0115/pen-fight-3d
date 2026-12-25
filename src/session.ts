@@ -135,6 +135,7 @@ export class Session {
       );
     if ("room" in p || "time" in p || "quality" in p || "reduce" in p)
       this.stage.configure(this.pref);
+    this.sound.light(this.pref.time);
     this.sound.setVolume(this.pref.mute ? 0 : this.pref.volume);
     this.changed();
   }

@@ -40,12 +40,14 @@ export class Stage {
       powerPreference: "high-performance",
     });
     this.renderer.autoClear = false;
+    this.renderer.toneMapping = T.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.buffer.texture.colorSpace = T.SRGBColorSpace;
     this.live.environment = art.env;
-    this.live.environmentIntensity = 0.87;
+    this.live.environmentIntensity = 1.03;
     const bg = new T.ShaderMaterial({
       uniforms: {
         t: { value: this.buffer.texture },
@@ -60,6 +62,9 @@ export class Stage {
  float radius=strength*smoothstep(10.,20.,z);
  vec3 rgb=texture2D(t,vUv).rgb;
  if(radius>.01){for(int i=1;i<=12;i++){float a=float(i)*2.4;rgb+=texture2D(t,vUv+vec2(cos(a),sin(a))*sqrt(float(i))*radius*.00095).rgb;}rgb/=13.;}
+ vec2 fromCenter=vUv-.5;
+ rgb*=1.07-.65*dot(fromCenter,fromCenter);
+ rgb = pow(max(rgb,vec3(0.)),vec3(1.055));
  gl_FragColor=vec4(rgb,1.);
  #include <colorspace_fragment>
  }`,
@@ -78,11 +83,14 @@ export class Stage {
       .filter((o) => o instanceof T.Light)
       .forEach((o) => this.live.remove(o));
     this.live.add(
-      this.room.sun.clone(),
+      Object.assign(this.room.sun.clone(), { castShadow: false }),
       this.room.scene.children
         .find((o) => o instanceof T.HemisphereLight)!
         .clone(),
     );
+    const rim = new T.DirectionalLight(0xd6f2ff, 1.34);
+    rim.position.set(2, 2, -4);
+    this.live.add(rim);
     this.renderer.shadowMap.needsUpdate = true;
   }
   configure(s: Visual) {
@@ -122,7 +130,7 @@ export class Stage {
       inspect = view === "inspect";
     const dir = new T.Vector3(
       intro ? -4 : phone ? 0.001 : -1.65,
-      top ? 9 : phone ? 6.8 : intro ? 1.55 : menu ? 1.9 : 2.94,
+      top ? 9 : phone ? 6.8 : intro ? 1.55 : menu ? 1.66 : 2.8,
       top ? 0.001 : 7.4,
     ).normalize();
     if (top) dir.set(0, 1, 0.0001);
@@ -132,9 +140,19 @@ export class Stage {
     c.fov = (2 * Math.atan(0.68 / Math.min(1.84, a)) * 180) / Math.PI;
     this.shift.set(
       menu && !phone ? -0.31 : 0,
-      menu && phone ? -0.19 : inspect ? -0.19 : menu ? 0 : 0.018,
+      menu && phone
+        ? innerHeight < 710
+          ? -0.36
+          : -0.22
+        : inspect
+          ? innerHeight < 550
+            ? -0.32
+            : -0.21
+          : menu
+            ? 0
+            : 0.018,
     );
-    let length = inspect ? 3.2 : intro ? 10 : menu ? 7.1 : 6;
+    let length = inspect ? 2.38 : intro ? 10 : menu ? 6.65 : 6;
     // Fit all four corners with space for the score and shot control.
     if (!intro && !inspect && !menu) {
       const test = c.clone();

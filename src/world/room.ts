@@ -24,15 +24,43 @@ export function classroom(
   });
   const desk = mat(
     lab ? "#344952" : old ? "#dfd0bb" : "#ffedcb",
-    lab ? 0.35 : 0.82,
+    lab ? 0.35 : 0.69,
     0.02,
     {
       map: lab ? null : art.wood,
       roughnessMap: art.rough,
       normalMap: art.normal,
-      normalScale: new T.Vector2(0.62, 0.62),
+      normalScale: new T.Vector2(1.28, 1.28),
     },
   );
+  // Daylight scattered by the trees beyond the high windows. Attenuate only
+  // direct irradiance, so sky fill and metallic reflections remain visible.
+  desk.onBeforeCompile = (shader) => {
+    shader.uniforms.sunPatch = { value: wet ? 0 : time === 3 ? 0.62 : 0.84 };
+    shader.uniforms.sunShift = { value: time * 0.34 };
+    shader.vertexShader =
+      "varying vec3 localPoint;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nlocalPoint = position;",
+      );
+    shader.fragmentShader =
+      "varying vec3 localPoint; uniform float sunPatch, sunShift;\n" +
+      shader.fragmentShader.replace(
+        "#include <lights_fragment_end>",
+        `
+      #include <lights_fragment_end>
+      vec2 st = localPoint.xz;
+      float line=st.y-.52*st.x+sunShift;
+      float bar=1.-smoothstep(.07,.22,abs(line-2.1));
+      float edge=smoothstep(-2.4,-1.4,line)*(1.-smoothstep(2.95,3.45,line));
+      float leaves=.35*sin(st.x*17.+sin(st.y*7.))+sin(st.y*8.+sin(st.x*11.))*.4+sin(line*19.)*.2;
+      float beam=edge*(1.-.82*bar)*smoothstep(-.8,.4,leaves+.33+st.x*.27+1.1);
+      reflectedLight.directDiffuse *= mix(1.,.28+1.6*beam,sunPatch);
+      reflectedLight.directSpecular *= mix(1.,.25+1.2*beam,sunPatch);
+    `,
+      );
+  };
   const leg = mat("#232a2d", 0.5, 0.61),
     chair = old ? timber : mat(lab ? "#4c8c85" : "#175c79");
   const batches = new Map<T.Material, Map<T.BufferGeometry, T.Matrix4[]>>();
@@ -71,8 +99,9 @@ export function classroom(
     opacity: 0.64,
     depthWrite: false,
   });
+  const shadowGeo = new T.PlaneGeometry();
   const shadow = (x: number, y: number, z: number, w: number, d: number) =>
-    add(blob, x, y, z, w, 1, d, new T.PlaneGeometry(), 0, -Math.PI / 2);
+    add(blob, x, y, z, w, d, 1, shadowGeo, 0, -Math.PI / 2);
   // Classroom shell, window bays, transoms, and plaster piers
   add(
     mat(old ? "#c5ad95" : "#d5d7cf", 0.62, 0, { map: art.tile }),
@@ -184,6 +213,9 @@ export function classroom(
         );
     }
   const top = new RoundedBoxGeometry(6.4, 0.32, 4.2, 3, 0.087);
+  const cloth = mat("#192433"),
+    zip = mat("#47515b"),
+    rivet = mat("#96897b", 0.28, 0.76);
   const ink = mat("#113749"),
     glass = mat("#98d4e4", 0.23, 0.15),
     leaf = mat("#53763a");
@@ -253,6 +285,49 @@ export function classroom(
       }
       if (!lab)
         add(chair, cx, 0.18, cz + 1.86, 4.12, 1.96, 0.29, round, 0, 0.09);
+      if (!lab) {
+        for (const side of [-1, 1])
+          add(
+            rivet,
+            cx + side * 1.56,
+            0.22,
+            cz + 2.018,
+            0.105,
+            0.05,
+            0.105,
+            rod,
+            0,
+            Math.PI / 2,
+          );
+        if ((x === -8 && z === -14) || (x === 16 && z === -24)) {
+          add(
+            cloth,
+            cx - 0.6,
+            -0.67,
+            cz + 2.66,
+            2.52,
+            3.7,
+            1.55,
+            round,
+            0,
+            0.09,
+          );
+          add(zip, cx - 0.6, -1.44, cz + 3.33, 2.18, 1.51, 0.45, round);
+          add(cloth, cx - 0.6, -1.6, cz + 3.53, 2.19, 1.26, 0.22, round);
+          for (const a of [-1, 1])
+            add(
+              cloth,
+              cx - 0.6 + a * 0.69,
+              1.07,
+              cz + 1.97,
+              0.26,
+              0.18,
+              1.04,
+              round,
+            );
+          add(covers[4], cx - 0.6, 0.27, cz + 3.46, 0.49, 0.33, 0.07, round);
+        }
+      }
       if (quality === 0 && far) continue;
       if (lab) {
         for (let k = 0; k < 3; k++) {
@@ -291,6 +366,7 @@ export function classroom(
           );
         }
         add(covers[2], bx + 1.46, 0.05, z, 0.09, 0.1, 1.72, round, 0.23);
+        shadow(bx, 0.013, bz, 3.2, 3.2);
         if (rng() > 0.54)
           add(ink, bx - 1.4, 0.24, z, 0.64, 0.47, 1.92, round, -0.3);
       }
@@ -321,19 +397,19 @@ export function classroom(
       scene.add(mesh);
     }
   scene.background = new T.Color("#f4ead4");
-  scene.fog = new T.FogExp2(wet ? "#abc3da" : "#ffe6bb", 0.007);
+  scene.fog = new T.FogExp2(wet ? "#abc3da" : "#ffe6bb", 0.005);
   scene.environment = art.env;
   scene.environmentIntensity = 0.31;
   scene.add(
     new T.HemisphereLight(
       ["#fffaf1", "#fff6ea", "#d4e8ff", "#ffd9be"][time],
       "#957762",
-      wet ? 1.38 : 1.05,
+      wet ? 1.38 : 0.92,
     ),
   );
   const sun = new T.DirectionalLight(
     ["#fff4da", "#ffdda9", "#c3ddff", "#ffab67"][time],
-    [2.6, 2.65, 0.53, 1.8][time],
+    [3.1, 3.26, 0.64, 2.24][time],
   );
   sun.position.set(-24, [22, 16, 19, 10][time], [-8, -14, 6, -12][time]);
   sun.castShadow = quality > 0;
