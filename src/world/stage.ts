@@ -1,0 +1,234 @@
+import * as T from "three";
+import { Art, disposeScene } from "./surfaces";
+import { classroom } from "./room";
+export type View = "intro" | "menu" | "desk" | "top" | "inspect";
+export type Visual = {
+  room: number;
+  time: number;
+  quality: number;
+  reduce: boolean;
+};
+export class Stage {
+  renderer: T.WebGLRenderer;
+  camera = new T.PerspectiveCamera(40, 1, 0.05, 125);
+  live = new T.Scene();
+  room: ReturnType<typeof classroom>;
+  buffer = new T.WebGLRenderTarget(1, 1, {
+    depthTexture: new T.DepthTexture(1, 1),
+    samples: 0,
+  });
+  screen = new T.Scene();
+  flatCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  settings: Visual;
+  view: View = "intro";
+  target = new T.Vector3();
+  shift = new T.Vector2();
+  dirty = true;
+  scale = 1;
+  moving = true;
+  last = 0;
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public art: Art,
+    settings: Visual,
+  ) {
+    this.settings = settings;
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: "high-performance",
+    });
+    this.renderer.autoClear = false;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.buffer.texture.colorSpace = T.SRGBColorSpace;
+    this.live.environment = art.env;
+    this.live.environmentIntensity = 0.87;
+    const bg = new T.ShaderMaterial({
+      uniforms: {
+        t: { value: this.buffer.texture },
+        depth: { value: this.buffer.depthTexture },
+        strength: { value: 1 },
+      },
+      vertexShader:
+        "varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,0.,1.);}",
+      fragmentShader: `uniform sampler2D t,depth; uniform float strength; varying vec2 vUv;
+ void main(){
+ float z=.05/(1.-texture2D(depth,vUv).r*.9996);
+ float radius=strength*smoothstep(10.,20.,z);
+ vec3 rgb=texture2D(t,vUv).rgb;
+ if(radius>.01){for(int i=1;i<=12;i++){float a=float(i)*2.4;rgb+=texture2D(t,vUv+vec2(cos(a),sin(a))*sqrt(float(i))*radius*.00095).rgb;}rgb/=13.;}
+ gl_FragColor=vec4(rgb,1.);
+ #include <colorspace_fragment>
+ }`,
+      depthWrite: false,
+      depthTest: false,
+    });
+    this.screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), bg));
+    this.room = classroom(art, settings.room, settings.time, settings.quality);
+    this.illuminate();
+    this.resize();
+    this.camera.position.copy(this.target);
+    this.update(0, true);
+  }
+  illuminate() {
+    this.live.children
+      .filter((o) => o instanceof T.Light)
+      .forEach((o) => this.live.remove(o));
+    this.live.add(
+      this.room.sun.clone(),
+      this.room.scene.children
+        .find((o) => o instanceof T.HemisphereLight)!
+        .clone(),
+    );
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+  configure(s: Visual) {
+    if (
+      this.settings.room !== s.room ||
+      this.settings.time !== s.time ||
+      this.settings.quality !== s.quality
+    ) {
+      this.room.sun.shadow.dispose();
+      disposeScene(this.room.scene);
+      this.room = classroom(this.art, s.room, s.time, s.quality);
+      this.illuminate();
+    }
+    this.settings = s;
+    this.resize();
+  }
+  resize() {
+    const w = innerWidth,
+      h = innerHeight;
+    this.camera.aspect = w / h;
+    this.renderer.setPixelRatio(
+      Math.min(devicePixelRatio, [0.85, 1, 1.45, 2][this.settings.quality]) *
+        this.scale,
+    );
+    this.renderer.setSize(w, h, false);
+    this.buffer.setSize(this.canvas.width, this.canvas.height);
+    this.frame(this.view);
+    this.dirty = true;
+  }
+  frame(view: View) {
+    this.view = view;
+    const a = this.camera.aspect,
+      phone = a < 0.86;
+    const menu = view === "menu",
+      intro = view === "intro",
+      top = view === "top",
+      inspect = view === "inspect";
+    const dir = new T.Vector3(
+      intro ? -4 : phone ? 0.001 : -1.65,
+      top ? 9 : phone ? 6.8 : intro ? 1.55 : menu ? 1.9 : 2.94,
+      top ? 0.001 : 7.4,
+    ).normalize();
+    if (top) dir.set(0, 1, 0.0001);
+    if (phone && !intro)
+      dir.set(0, top ? 1 : 0.85, top ? 0.001 : 0.52).normalize();
+    const c = this.camera;
+    c.fov = (2 * Math.atan(0.68 / Math.min(1.84, a)) * 180) / Math.PI;
+    this.shift.set(
+      menu && !phone ? -0.31 : 0,
+      menu && phone ? -0.19 : inspect ? -0.19 : menu ? 0 : 0.018,
+    );
+    let length = inspect ? 3.2 : intro ? 10 : menu ? 7.1 : 6;
+    // Fit all four corners with space for the score and shot control.
+    if (!intro && !inspect && !menu) {
+      const test = c.clone();
+      for (; length < 28; length += 0.1) {
+        test.position.copy(dir).multiplyScalar(length);
+        test.lookAt(0, 0, 0);
+        test.updateProjectionMatrix();
+        test.updateMatrixWorld();
+        const corners = [-1, 1].flatMap((x) =>
+          [-1, 1].map((z) => new T.Vector3(3.2 * x, 0, 2.1 * z).project(test)),
+        );
+        if (
+          corners.every(
+            (p) =>
+              Math.abs(p.x) < 0.956 &&
+              p.y < 0.8 &&
+              p.y > -(innerHeight < 500 ? 0.55 : 0.665),
+          )
+        )
+          break;
+      }
+    }
+    this.target.copy(dir).multiplyScalar(length);
+    this.moving = true;
+    this.dirty = true;
+  }
+  offset = new T.Vector2();
+  update(ms: number, snap = false) {
+    const c = this.camera;
+    const blend =
+      snap || this.settings.reduce
+        ? 1
+        : 1 - Math.exp(-Math.min(120, ms - this.last) / 145);
+    this.last = ms;
+    if (this.moving) {
+      c.position.lerp(this.target, blend);
+      this.offset.lerp(this.shift, blend);
+      if (
+        c.position.distanceTo(this.target) < 0.012 &&
+        this.offset.distanceTo(this.shift) < 0.002
+      ) {
+        this.moving = false;
+        c.position.copy(this.target);
+        this.offset.copy(this.shift);
+      }
+      c.lookAt(0, 0, 0);
+      c.updateProjectionMatrix();
+      c.projectionMatrix.elements[8] = this.offset.x;
+      c.projectionMatrix.elements[9] = this.offset.y;
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      c.updateMatrixWorld();
+      this.dirty = true;
+    }
+  }
+  render() {
+    const r = this.renderer;
+    if (this.dirty) {
+      r.setRenderTarget(this.buffer);
+      r.clear();
+      r.render(this.room.scene, this.camera);
+      r.setRenderTarget(null);
+      const m = (
+        this.screen.children[0] as T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
+      ).material;
+      m.uniforms.strength.value =
+        this.settings.quality === 0
+          ? 0
+          : this.view === "inspect"
+            ? 2
+            : this.view === "menu"
+              ? 1.25
+              : 0.52;
+      this.dirty = false;
+    }
+    r.clear();
+    r.render(this.screen, this.flatCamera);
+    r.render(this.live, this.camera);
+  }
+  ray(x: number, y: number, height = 0) {
+    const rc = new T.Raycaster();
+    rc.setFromCamera(
+      new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight),
+      this.camera,
+    );
+    return rc.ray.intersectPlane(
+      new T.Plane(new T.Vector3(0, 1, 0), -height),
+      new T.Vector3(),
+    );
+  }
+  dispose() {
+    this.room.sun.shadow.dispose();
+    for (const s of [this.room.scene, this.screen, this.live]) disposeScene(s);
+    Object.values(this.art).forEach((t) => t.dispose());
+    this.buffer.dispose();
+    this.renderer.dispose();
+  }
+}
