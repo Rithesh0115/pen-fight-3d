@@ -7,7 +7,7 @@
 Flick a pen, control your shot, and knock your opponent off the desk.
 Play against AI, challenge someone beside you, or share an online room code.
 
-[**Play the game ↗**](https://pen-fight-3d.onrender.com) · [How to play](#how-to-play) · [Run locally](#run-locally)
+[**Play the game ↗**](https://pen-fight-3d-oi4q.onrender.com) · [How to play](#how-to-play) · [Run locally](#run-locally)
 
 `React` · `TypeScript` · `Three.js` · `Rapier` · `Socket.IO`
 
@@ -55,7 +55,7 @@ The objective is simple: **knock your opponent's pen off the table before yours 
 
 ## How to play
 
-1. Open the [live game](https://pen-fight-3d.onrender.com) and choose a game mode.
+1. Open the [live game](https://pen-fight-3d-oi4q.onrender.com) and choose a game mode.
 2. Pull backward from your pen and release to flick; pull from either end to apply spin. Alternatively use the angle, power and contact-point controls, then press **Flick**.
 3. Wait for both pens to stop moving. Knock the other pen off the table to earn a point.
 4. The first to three points wins. If both pens fall, the round is a draw. Round starters alternate; **Rematch** or **Reset** clears the score.
@@ -164,7 +164,7 @@ GitHub Actions runs installation, formatting, type checking, unit tests and prod
 
 ## Deployment and documentation
 
-The [live game](https://pen-fight-3d.onrender.com) is hosted as a Render Node web service using the repository's Dockerfile. It serves the frontend and Socket.IO from the same origin. If deploying to a free service, the first visit after inactivity may take time to start.
+The [live game](https://pen-fight-3d-oi4q.onrender.com) is hosted as a Render Node web service using the repository's Dockerfile. It serves the frontend and Socket.IO from the same origin. If deploying to a free service, the first visit after inactivity may take time to start.
 
 For HTTPS multiplayer, set `ORIGIN` to the exact external website origin (no trailing slash), `HOST=0.0.0.0`, and use the hosting provider's `PORT`. The health-check endpoint is `/healthz`.
 
@@ -184,6 +184,6 @@ Multiplayer rooms are in memory and are cleared when the server restarts. Room c
 
 Built as an original web game project by **Rithesh**.
 
-[Play Pen Fight 3D](https://pen-fight-3d.onrender.com)
+[Play Pen Fight 3D](https://pen-fight-3d-oi4q.onrender.com)
 
 </div>

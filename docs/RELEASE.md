@@ -17,7 +17,7 @@ The server serves both the game and Socket.IO on one port. Use a single persiste
     docker build -t penfight .
     docker run --rm -p 127.0.0.1:4173:4173 penfight
 
-The owner deployed the game at [https://pen-fight-3d.onrender.com](https://pen-fight-3d.onrender.com) using a Render Web Service. Select Docker, branch main, build context `.`, Dockerfile `./Dockerfile`, and health check `/healthz`. Set `HOST=0.0.0.0`, `PORT=10000` (or the port supplied by your provider), and `ORIGIN=https://pen-fight-3d.onrender.com`. For a different domain, use the exact external HTTPS origin without a trailing slash.
+The owner deployed the game at [https://pen-fight-3d-oi4q.onrender.com](https://pen-fight-3d-oi4q.onrender.com) using a Render Web Service. Select Docker, branch main, build context `.`, Dockerfile `./Dockerfile`, and health check `/healthz`. Set `HOST=0.0.0.0`, `PORT=10000` (or the port supplied by your provider), and `ORIGIN=https://pen-fight-3d-oi4q.onrender.com`. For a different domain, use the exact external HTTPS origin without a trailing slash.
 
 Check `/healthz` and play one round in two browsers before inviting players. Room codes are invitations, not account authentication. The source repository is private, but the public web service needs additional protection to restrict access. No persistent database or analytics is included. Restarting or sleeping the server clears rooms.
 

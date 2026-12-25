@@ -2,7 +2,7 @@
 
 ## Play over the internet
 
-Open the [deployed web game](https://pen-fight-3d.onrender.com) on two devices and select Online. The first player creates a room and shares its code privately; the second joins using that code. Both press Ready.
+Open the [deployed web game](https://pen-fight-3d-oi4q.onrender.com) on two devices and select Online. The first player creates a room and shares its code privately; the second joins using that code. Both press Ready.
 
 ## Run locally
 Use Node 24. Clone or extract the project and open a terminal in the folder containing package.json. Run these commands in order.
