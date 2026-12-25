@@ -9,7 +9,7 @@ import { Settings, effects, clack } from "./sound";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { Classroom, Instrument, styles, inks } from "./Classroom";
-import { createContext, useContext } from "react";
+import { Component, createContext, useContext } from "react";
 import "./v2.css";
 import { ambience } from "./sound";
 const initial = {
@@ -1275,7 +1275,66 @@ function Local({
     </main>
   );
 }
+function Unsupported() {
+  return (
+    <div className="unsupported">
+      <div>
+        <h1>Pen Fight 3D</h1>
+        <h2>Classroom Edition</h2>
+        <p>
+          This game needs WebGL 2. Enable graphics acceleration in your browser
+          and restart it, or try another device.
+        </p>
+        <button className="fire" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </div>
+    </div>
+  );
+}
+class GameBoundary extends Component<
+  { children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <div className="unsupported">
+        <div>
+          <h1>Game interrupted</h1>
+          <p>The game could not render. Check WebGL 2 support and reload.</p>
+          <button className="fire" onClick={() => location.reload()}>
+            Reload
+          </button>
+        </div>
+      </div>
+    ) : (
+      this.props.children
+    );
+  }
+}
 const root = createRoot(document.querySelector("#root")!);
-R.init()
-  .then(() => root.render(<App />))
-  .catch(() => root.render("Physics failed to load. Reload to retry."));
+function supported() {
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return false;
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+if (!supported()) root.render(<Unsupported />);
+else
+  R.init()
+    .then(() =>
+      root.render(
+        <GameBoundary>
+          <App />
+        </GameBoundary>,
+      ),
+    )
+    .catch(() => root.render("Physics failed to load. Reload to retry."));

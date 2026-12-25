@@ -254,3 +254,27 @@ footer button[aria-pressed="true"] {
     animation: none;
   }
 }
+.unsupported {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    linear-gradient(#10243380, #102433bb),
+    url("../../docs/images/classroom.jpg") 85% center/cover;
+}
+.unsupported > div {
+  background: #102433;
+  padding: 28px;
+  border-radius: 22px;
+  width: min(420px, 100%);
+  line-height: 1.5;
+}
+.unsupported h1,
+.unsupported h2 {
+  margin: 0;
+}
+.unsupported h2 {
+  color: #ffca39;
+  font-size: 17px;
+}
