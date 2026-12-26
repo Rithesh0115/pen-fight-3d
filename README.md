@@ -114,6 +114,7 @@ npm run test:e2e
 NAV=desktop npm run test:e2e
 NAV=mobile npm run test:e2e
 NAV=features npm run test:e2e
+NAV=benchmark npm run test:e2e
 ```
 
 The integration and browser suites start isolated local servers. The browser test uses bundled Linux Chromium with SwiftShader. Set `CAPTURE=1` to refresh the gallery or `BENCH=1` to include the aim or walk benchmark. Run each browser suite separately on Linux.
