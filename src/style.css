@@ -1108,3 +1108,239 @@ kbd {
     min-height: 32px;
   }
 }
+
+.match-camera {
+  position: absolute;
+  z-index: 3;
+  right: var(--gap);
+  top: max(134px, calc(env(safe-area-inset-top) + 115px));
+  width: 218px;
+  padding: 10px;
+  display: grid;
+  gap: 7px;
+  touch-action: none;
+}
+.camera-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.camera-guide button {
+  min-height: 27px;
+  min-width: 30px;
+  padding: 0;
+  font-size: 20px;
+}
+.match-camera small {
+  font-size: 11px;
+  color: #c4dbd6;
+  line-height: 1.3;
+}
+.camera-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.camera-pad button {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 45px;
+  padding: 2px;
+  touch-action: none;
+}
+.camera-pad b {
+  font-size: 18px;
+  line-height: 1.15;
+  color: var(--mint);
+}
+.camera-pad small {
+  font-size: 11px;
+}
+.camera-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.camera-presets button {
+  padding: 4px;
+  min-height: 34px;
+  font-size: 11px;
+}
+.match-camera-hint {
+  font-size: 11px;
+  color: #e0f8f1;
+  background: #081b19de;
+  border-radius: 8px;
+  padding: 5px 9px;
+  line-height: 1.25;
+  text-align: center;
+  max-width: 94vw;
+}
+.touch-camera-hint {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .desktop-camera-hint {
+    display: none;
+  }
+  .touch-camera-hint {
+    display: inline;
+  }
+}
+@media (max-width: 600px) {
+  .match-camera {
+    top: calc(137px + env(safe-area-inset-top));
+    width: 190px;
+  }
+  .camera-pad button {
+    min-height: 40px;
+  }
+  .match-camera-hint {
+    font-size: 10px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .match-camera {
+    top: 101px;
+    width: 166px;
+    padding: 6px;
+    gap: 4px;
+  }
+  .match-camera > small {
+    display: none;
+  }
+  .camera-pad button {
+    min-height: 29px;
+  }
+  .camera-presets button {
+    min-height: 29px;
+  }
+  .match-camera-hint {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+}
+.more-modes {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 8px;
+}
+.more-modes .explore {
+  padding: 0 4px;
+  justify-content: center;
+  gap: 6px;
+  font-size: clamp(12px, 1.04vw, 15px);
+}
+.more-modes .explore svg {
+  width: 17px;
+  margin: 0;
+}
+.bracket small,
+.ability small {
+  display: block;
+  font-size: 12px;
+  margin: 4px 0;
+  font-weight: 500;
+}
+.bracket small {
+  color: var(--mint);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.bracket .row {
+  gap: 8px;
+}
+.bracket input {
+  width: 45%;
+  padding: 0 10px;
+}
+.ability {
+  font-size: 13px;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px;
+}
+.ability b {
+  font-size: 16px;
+}
+.ability[aria-pressed="true"] {
+  background: #194f47;
+  color: var(--mint);
+}
+.shot-tools {
+  position: absolute;
+  top: max(77px, calc(env(safe-area-inset-top) + 58px));
+  left: var(--gap);
+  display: flex;
+  gap: 5px;
+}
+.shot-tools button,
+.replay-ui button {
+  background: #081b19ed;
+  border: 1px solid #ffffff45;
+  font-size: 13px;
+  padding: 0 12px;
+  min-height: 40px;
+}
+.shot-tools button[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: #43efd880;
+}
+.shot-tools button:not(:disabled):hover {
+  background: #163d38;
+}
+.replay-ui {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: var(--safe);
+  box-shadow: inset 0 0 15vh #08111670;
+  pointer-events: auto;
+}
+.replay-ui .glass {
+  display: flex;
+  gap: 20px;
+  padding: 7px 8px 7px 20px;
+  align-items: center;
+}
+.replay-ui strong {
+  color: var(--mint);
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.07em;
+}
+@media (max-width: 600px) {
+  .shot-tools {
+    top: calc(89px + env(safe-area-inset-top));
+    flex-direction: column;
+    gap: 4px;
+  }
+  .shot-tools button {
+    min-height: 37px;
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .replay-ui .glass {
+    gap: 10px;
+    padding-left: 10px;
+  }
+  .replay-ui strong {
+    font-size: 11px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .shot-tools {
+    top: 56px;
+  }
+  .shot-tools button {
+    min-height: 32px;
+    font-size: 12px;
+  }
+  .more-modes .explore {
+    font-size: 12px;
+  }
+}

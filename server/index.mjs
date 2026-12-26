@@ -25,7 +25,7 @@ const api = createServer((req, res) => {
     return res.end(
       JSON.stringify({
         ok: true,
-        version: "4.0.0",
+        version: "4.1.0",
         build: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? "local",
       }),
     );

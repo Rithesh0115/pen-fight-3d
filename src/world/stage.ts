@@ -145,7 +145,16 @@ export class Stage {
     this.buffer.setSize(this.canvas.width, this.canvas.height);
     this.composite.setSize(this.canvas.width, this.canvas.height);
     if (!this.free && !this.custom) this.frame(this.view);
-    else this.camera.updateProjectionMatrix();
+    else {
+      this.camera.updateProjectionMatrix();
+      if (this.custom && !this.free) {
+        this.camera.projectionMatrix.elements[8] = this.offset.x;
+        this.camera.projectionMatrix.elements[9] = this.offset.y;
+        this.camera.projectionMatrixInverse
+          .copy(this.camera.projectionMatrix)
+          .invert();
+      }
+    }
     this.dirty = true;
   }
   center = new T.Vector3();
@@ -168,6 +177,45 @@ export class Stage {
     c.zoom = t.lens;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
+  }
+  // Move around the desk at the current height, then adjust height independently.
+  // The same clearance envelope as orbit keeps the camera above the furniture.
+  moveMatch(side: number, forward: number, rise: number, distance: number) {
+    const dest = new T.Spherical().setFromVector3(this.target);
+    const horizontal = dest.radius * Math.sin(dest.phi);
+    const height = this.target.y;
+    const nextHorizontal = T.MathUtils.clamp(
+      horizontal - forward * distance,
+      0.025,
+      13.2,
+    );
+    const nextHeight = T.MathUtils.clamp(height + rise * distance, 0.82, 13.5);
+    dest.theta += (side * distance) / Math.max(horizontal, 2);
+    dest.radius = T.MathUtils.clamp(
+      Math.hypot(nextHorizontal, nextHeight),
+      2.35,
+      14,
+    );
+    dest.phi = T.MathUtils.clamp(
+      Math.atan2(nextHorizontal, nextHeight),
+      0.002,
+      Math.PI / 2 - 0.34,
+    );
+    const next = new T.Vector3().setFromSpherical(dest);
+    if (next.distanceTo(this.target) < 1e-6) return false;
+    this.target.copy(next);
+    this.custom = true;
+    this.moving = true;
+    return true;
+  }
+  // Lock the actually displayed camera for an aiming gesture, rather than
+  // projecting the pointer through a camera which is still settling.
+  holdMatchView() {
+    if (!this.custom || !this.moving) return;
+    this.target.copy(this.camera.position);
+    this.focusPoint.copy(this.center);
+    this.shift.copy(this.offset);
+    this.moving = false;
   }
   orbit(dx: number, dy: number, zoom: number) {
     const dest = new T.Spherical().setFromVector3(this.target);
@@ -295,8 +343,29 @@ export class Stage {
       this.dirty = true;
     }
   }
-  render() {
+  // Render the cutaway without overwriting the player's lens, pose or cache.
+  cinematic = new T.PerspectiveCamera(44, 1, 0.05, 125);
+  render(edge?: { x: number; z: number }, progress = 0) {
     const r = this.renderer;
+    if (edge) {
+      const c = this.cinematic;
+      c.aspect = this.camera.aspect;
+      c.fov = c.aspect < 0.9 ? 67 : 44;
+      const theta = Math.atan2(edge.x, edge.z) + 0.56 - 0.35 * progress;
+      const range = (c.aspect < 0.9 ? 4.1 : 3.4) - progress * 0.48;
+      c.position.set(
+        edge.x + range * Math.sin(theta),
+        2.48 - progress * 0.42,
+        edge.z + range * Math.cos(theta),
+      );
+      c.lookAt(edge.x * 0.86, 0, edge.z * 0.86);
+      c.updateProjectionMatrix();
+      r.setRenderTarget(null);
+      r.clear();
+      r.render(this.room.scene, c);
+      r.render(this.live, c);
+      return;
+    }
     if (this.free) {
       // Exploration uses a shared depth buffer with no cached projections.
       r.setRenderTarget(null);

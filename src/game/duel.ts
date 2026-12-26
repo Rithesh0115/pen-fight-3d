@@ -3,6 +3,19 @@ import { pens, Kit, defaults } from "./spec";
 export const boot = R.init();
 export const hz = 120;
 export type Shot = { angle: number; power: number; strike: number };
+export const abilities = [
+  { name: "Boost", cost: 0, factor: 1.18, description: "18% more speed" },
+  { name: "Turbo", cost: 1, factor: 1.32, description: "32% more speed" },
+  {
+    name: "Brake",
+    cost: 3,
+    factor: 0.72,
+    description: "28% less speed for short shots",
+  },
+];
+export function equipped(index: number, points: number) {
+  return abilities[index]?.cost <= points ? index : 0;
+}
 export type Mode = "Solo" | "Local" | "Online" | "Practice" | "Arcade";
 export type Phase = "aim" | "moving" | "round" | "finished";
 export type Pose = {
@@ -137,7 +150,7 @@ export class Duel {
       contact: this.contact,
     };
   }
-  shoot(s: Shot, boost = false) {
+  shoot(s: Shot, boost = false, ability = 0) {
     if (
       this.phase !== "aim" ||
       !validShot(s) ||
@@ -148,8 +161,10 @@ export class Duel {
       p = b.translation(),
       a = axis(b.rotation());
     const off = s.strike * pens[this.kits[this.turn].model].length * 0.41;
+    const factor =
+      this.turn === 0 ? (abilities[ability]?.factor ?? 1.18) : 1.18;
     const speed =
-      18 * s.power * (boost ? 1.18 : 1) * Math.sqrt(0.012 / b.mass());
+      18 * s.power * (boost ? factor : 1) * Math.sqrt(0.012 / b.mass());
     if (boost) this.boosts[this.turn] = false;
     const impulse = b.mass() * speed;
     b.applyImpulseAtPoint(
