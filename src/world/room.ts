@@ -53,6 +53,14 @@ export function classroom(
         `
       #include <lights_fragment_end>
       vec2 st = localPoint.xz;
+      // Fine routing, a graduated scale and a worn outer rim on the timber.
+      vec2 border=vec2(3.2,2.1)-abs(st);
+      float edgeDist=min(border.x,border.y);
+      float groove=1.-smoothstep(.004,.012,abs(edgeDist-.105));
+      float ticks=1.-smoothstep(.003,.009,abs(fract(st.x*10.+.5)-.5)*.1);
+      float tickLength=.046+.065*step(.47,abs(fract(st.x*2.)-.5));
+      float graduations=step(st.y,0.)*step(abs(st.x),3.)*ticks*step(.105,border.y)*step(border.y,.105+tickLength);
+      reflectedLight.directDiffuse *= (1.-.52*max(groove,graduations))*(1.+.38*(1.-smoothstep(.0,.085,edgeDist)));
       float line=st.y-.52*st.x+sunShift;
       float bar=1.-smoothstep(.07,.22,abs(line-2.1));
       float edge=smoothstep(-2.4,-1.4,line)*(1.-smoothstep(2.95,3.45,line));
@@ -224,6 +232,35 @@ export function classroom(
   const ink = mat("#113749"),
     glass = mat("#98d4e4", 0.23, 0.15),
     leaf = mat("#53763a");
+  // Flush brass fasteners and recessed slots at the four desk corners.
+  const brass = mat("#c8a274", 0.29, 0.78);
+  for (const x of [-2.96, 2.96])
+    for (const z of [-1.86, 1.86]) {
+      add(brass, x, -0.007, z, 0.089, 0.018, 0.089, rod);
+      add(leg, x, 0.002, z, 0.057, 0.003, 0.008, cube, x * z);
+    }
+  // Ribbed fabric bunched at the sides of the classroom windows.
+  const fabric = mat(old ? "#376863" : lab ? "#577189" : "#bd6943", 0.94);
+  for (let bay = 0; bay < 5; bay++) {
+    const z = -33 + bay * 13;
+    add(brass, -20.55, 16.65, z + 6.5, 0.12, 13, 0.12, rod, 0, Math.PI / 2);
+    for (const side of [-1, 1])
+      for (let j = 0; j < 5; j++) {
+        const dz = z + 6.5 + side * (5.94 - j * 0.335);
+        add(
+          fabric,
+          -20.69 + 0.12 * (j % 2),
+          8.69,
+          dz,
+          0.29,
+          15.59 + Math.sin(j) * 0.14,
+          0.51,
+          quality === 0 ? cube : round,
+          side * 0.35,
+        );
+        add(brass, -20.65, 16.58, dz, 0.21, 0.39, 0.105, rod);
+      }
+  }
   for (let x of [-16, -5.5, 0, 5.5, 16, 24])
     for (let z of [-25, -12.5, 0, 13]) {
       const hero = x === 0 && z === 0;
@@ -447,12 +484,12 @@ export function classroom(
   scene.background = new T.Color("#f4ead4");
   scene.fog = new T.FogExp2(wet ? "#abc3da" : "#ffe6bb", 0.005);
   scene.environment = art.env;
-  scene.environmentIntensity = 0.31;
+  scene.environmentIntensity = wet ? 0.47 : 0.36;
   scene.add(
     new T.HemisphereLight(
       ["#fffaf1", "#fff6ea", "#d4e8ff", "#ffd9be"][time],
       "#957762",
-      wet ? 1.38 : 0.92,
+      wet ? 1.45 : time === 3 ? 0.91 : 1.06,
     ),
   );
   const sun = new T.DirectionalLight(

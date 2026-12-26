@@ -48,9 +48,16 @@ export class AudioRoom {
     air.connect(filter).connect(level).connect(out);
     air.start();
   }
-  tap(type: "fire" | "wood" | "hit" | "fall" | "ui") {
+  tap(type: "fire" | "wood" | "hit" | "fall" | "ui", pan = 0) {
     const c = this.context;
     if (!c || !this.main || !this.volume) return;
+    let out: AudioNode = this.main;
+    if (pan && c.createStereoPanner) {
+      const stereo = c.createStereoPanner();
+      stereo.pan.value = pan;
+      stereo.connect(out);
+      out = stereo;
+    }
     const pulse = (
       freq: number,
       duration: number,
@@ -74,7 +81,7 @@ export class AudioRoom {
       }
       env.gain.setValueAtTime(gain, start);
       env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      env.connect(this.main!);
+      env.connect(out);
       source.start(start);
       source.stop(start + duration);
     };

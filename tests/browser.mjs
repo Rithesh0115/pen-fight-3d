@@ -1,3 +1,4 @@
+import { classroom } from "./classroom.mjs";
 import { benchmark } from "./benchmark.mjs";
 import { features } from "./features.mjs";
 import { navigation } from "./navigation.mjs";
@@ -10,12 +11,17 @@ const server = spawn(
   process.execPath,
   ["--import", "tsx", "server/index.mjs"],
   {
-    env: { ...process.env, HOST: "127.0.0.1", PORT: "4282", ORIGIN: "" },
+    env: {
+      ...process.env,
+      HOST: "127.0.0.1",
+      PORT: process.env.TEST_PORT || "4282",
+      ORIGIN: "",
+    },
     stdio: ["ignore", "pipe", "inherit"],
   },
 );
 let browser;
-const url = "http://127.0.0.1:4282/";
+const url = "http://127.0.0.1:" + (process.env.TEST_PORT || 4282) + "/";
 const errors = [];
 const frames = (page) =>
   page.evaluate(
@@ -59,7 +65,10 @@ const screen = async (page, name) => {
 };
 async function load(page) {
   page.setDefaultTimeout(95000);
-  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("pageerror", (e) => {
+    console.error(e.message);
+    errors.push(e.message);
+  });
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(0, 260));
   });
@@ -76,7 +85,13 @@ try {
     await benchmark({ browser, load, click, frames, screen });
     assert.deepEqual(errors, []);
   } else if (process.env.NAV) {
-    await (process.env.NAV === "features" ? features : navigation)({
+    await (
+      process.env.NAV === "league"
+        ? classroom
+        : process.env.NAV === "features"
+          ? features
+          : navigation
+    )({
       browser,
       load,
       click,

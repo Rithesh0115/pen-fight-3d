@@ -1,3 +1,5 @@
+import { League, Ranked, Precision, Royale } from "./league";
+import { missions, ladder } from "./game/league";
 import { Navigation, Fullscreen } from "./navigation";
 import React, { useReducer, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -120,10 +122,14 @@ function App({ g }: { g: Session }) {
     <button onClick={() => g.showReplay()}>Replay</button>
   );
   const title =
-    s.winner < 0
-      ? "Draw"
-      : names[s.winner] +
-        (s.phase === "finished" ? " wins the match" : " scores");
+    g.mode === "Challenge"
+      ? s.winner === 0
+        ? "Badge earned"
+        : "Try another angle"
+      : s.winner < 0
+        ? "Draw"
+        : names[s.winner] +
+          (s.phase === "finished" ? " wins the match" : " scores");
   useEffect(() => {
     const unlock = () => g.sound.unlock();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -177,6 +183,20 @@ function App({ g }: { g: Session }) {
               </button>
             </div>
             <div className="more-modes">
+              <button
+                className="explore league-entry"
+                onClick={() => g.open("league")}
+              >
+                <Icon id="cup" />
+                Classroom League
+              </button>
+              <button
+                className="explore league-entry"
+                onClick={() => g.open("ranked")}
+              >
+                <Icon id="globe" />
+                Ranked
+              </button>
               <button className="explore" onClick={() => g.open("explore")}>
                 <Icon id="compass" /> Explore classroom
               </button>
@@ -258,7 +278,16 @@ function App({ g }: { g: Session }) {
                     key={i}
                     style={{ background: color }}
                     aria-label={
-                      ["Blue", "Red", "Teal", "Purple", "Orange", "Black"][i]
+                      [
+                        "Blue",
+                        "Red",
+                        "Teal",
+                        "Purple",
+                        "Orange",
+                        "Black",
+                        "Pink",
+                        "Cyan",
+                      ][i]
                     }
                     aria-pressed={kit.color === i}
                     onClick={() => updateKit({ color: i })}
@@ -315,6 +344,14 @@ function App({ g }: { g: Session }) {
           </nav>
           {s.phase === "aim" && !g.windup && (
             <div className="shot-tools">
+              {own && (
+                <button
+                  aria-pressed={g.precision}
+                  onClick={() => g.togglePrecision()}
+                >
+                  Precision
+                </button>
+              )}
               {g.mode === "Practice" && (
                 <button
                   aria-pressed={g.prediction}
@@ -332,6 +369,7 @@ function App({ g }: { g: Session }) {
               {replayButton}
             </div>
           )}
+          {own && g.precision && <Precision g={g} />}
           <div className="lensbar glass">
             <button
               aria-pressed={g.cameraPanel}
@@ -397,6 +435,12 @@ function App({ g }: { g: Session }) {
               </div>
               <div className="camera-presets">
                 <button
+                  disabled={s.phase !== "aim"}
+                  onClick={() => g.seatView()}
+                >
+                  First person
+                </button>
+                <button
                   onClick={() => {
                     g.stage.orbit(Math.PI / 0.007, 0, 1);
                     g.changed();
@@ -417,23 +461,34 @@ function App({ g }: { g: Session }) {
               <small>Close to drag your pen from this angle.</small>
             </div>
           )}
-          <div className="scores" aria-live="polite">
-            <div>
-              {[0, 1].map((i) => (
-                <div key={i} className={s.turn === i ? "current" : ""}>
-                  <span style={{ backgroundColor: colors[s.kits[i].color] }}>
-                    {names[i]}
-                  </span>
-                  <strong>{s.score[i]}</strong>
-                </div>
-              ))}
+          {g.mode === "Royale" ? (
+            <Royale g={g} />
+          ) : (
+            <div className="scores" aria-live="polite">
+              <div>
+                {[0, 1].map((i) => (
+                  <div key={i} className={s.turn === i ? "current" : ""}>
+                    <span style={{ backgroundColor: colors[s.kits[i].color] }}>
+                      {names[i]}
+                    </span>
+                    <strong>{s.score[i]}</strong>
+                  </div>
+                ))}
+              </div>
+              <small>
+                {g.mode === "Challenge"
+                  ? missions[g.event].name
+                  : g.mode === "Career"
+                    ? ladder[g.event].role + " · First to 3"
+                    : g.ranked
+                      ? "Ranked · First to 3"
+                      : g.mode === "Practice"
+                        ? "Practice · Chalk " + broken + "/3"
+                        : (g.cup?.label ?? "Round " + s.round) +
+                          " · First to 3"}
+              </small>
             </div>
-            <small>
-              {g.mode === "Practice"
-                ? "Practice · Chalk " + broken + "/3"
-                : (g.cup?.label ?? "Round " + s.round) + " · First to 3"}
-            </small>
-          </div>
+          )}
           {g.mode === "Online" && !g.ready ? (
             <div className="notice">{g.status}</div>
           ) : s.phase === "round" || s.phase === "finished" ? (
@@ -457,7 +512,20 @@ function App({ g }: { g: Session }) {
                 )}
                 {g.mode === "Practice" && <p>Chalk targets · {broken}/3</p>}
                 {replayButton}
-                {g.voted ? (
+                {g.mode === "Challenge" && <p>{missions[g.event].goal}</p>}
+                {g.ranked && s.phase === "finished" ? (
+                  <>
+                    <strong>{g.rating}</strong>
+                    <button
+                      onClick={() => {
+                        g.leave();
+                        g.open("ranked");
+                      }}
+                    >
+                      Leaderboard
+                    </button>
+                  </>
+                ) : g.voted ? (
                   <p>Waiting for opponent…</p>
                 ) : (
                   primary(
@@ -467,7 +535,15 @@ function App({ g }: { g: Session }) {
                         ? ["Next semifinal", "Start final", "New tournament"][
                             g.cup!.winners.length
                           ]
-                        : "Rematch",
+                        : g.mode === "Challenge" || g.mode === "Career"
+                          ? s.winner !== 0
+                            ? "Retry"
+                            : g.event === 3
+                              ? "Back to league"
+                              : g.mode === "Challenge"
+                                ? "Next challenge"
+                                : "Continue career"
+                          : "Rematch",
                     () => g.next(),
                   )
                 )}
@@ -486,13 +562,15 @@ function App({ g }: { g: Session }) {
               <div className="status">
                 {s.phase === "moving" || g.windup
                   ? "In motion"
-                  : own
-                    ? g.mode === "Local"
-                      ? names[s.turn] + " to flick"
-                      : "Your turn"
-                    : g.bot()
-                      ? "CPU is aiming"
-                      : names[s.turn] + " to flick"}
+                  : g.mode === "Challenge"
+                    ? missions[g.event].goal
+                    : own
+                      ? g.mode === "Local"
+                        ? names[s.turn] + " to flick"
+                        : "Your turn"
+                      : g.bot()
+                        ? "CPU is aiming"
+                        : names[s.turn] + " to flick"}
               </div>
               {own && (
                 <div className="hud glass">
@@ -569,6 +647,8 @@ function App({ g }: { g: Session }) {
       )}
       {[
         "settings",
+        "league",
+        "ranked",
         "online",
         "help",
         "pause",
@@ -582,6 +662,8 @@ function App({ g }: { g: Session }) {
               <h2>
                 {
                   {
+                    league: "Classroom League",
+                    ranked: "Ranked duel",
                     tournament: "Tournament",
                     upgrades: "Arcade upgrades",
                     settings: "Settings",
@@ -592,6 +674,8 @@ function App({ g }: { g: Session }) {
                 }
               </h2>
             </div>
+            {panel === "league" && <League g={g} />}
+            {panel === "ranked" && <Ranked g={g} />}
             {panel === "tournament" && (
               <>
                 <p>
@@ -751,7 +835,7 @@ function App({ g }: { g: Session }) {
                 )}
                 {primary("Resume", close)}
                 {g.mode !== "Online" && (
-                  <button onClick={() => g.start(g.mode, g.cup)}>
+                  <button onClick={() => g.start(g.mode, g.cup, g.event)}>
                     Restart match
                   </button>
                 )}
@@ -793,7 +877,8 @@ function App({ g }: { g: Session }) {
                 </p>
                 <small>
                   Arrow keys aim and adjust power · Space flicks · C changes
-                  view · Esc opens the menu
+                  view · V looks down your shot · P adjusts contact and spin ·
+                  Esc opens the menu
                 </small>
               </>
             )}

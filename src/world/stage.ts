@@ -108,6 +108,8 @@ export class Stage {
     this.live.children
       .filter((o) => o instanceof T.Light)
       .forEach((o) => this.live.remove(o));
+    this.live.environment = this.art.env;
+    this.live.environmentIntensity = 0.65;
     this.live.add(
       Object.assign(this.room.sun.clone(), { castShadow: false }),
       this.room.scene.children
@@ -216,6 +218,7 @@ export class Stage {
     this.focusPoint.copy(this.center);
     this.shift.copy(this.offset);
     this.moving = false;
+    this.dirty = true;
   }
   orbit(dx: number, dy: number, zoom: number) {
     const dest = new T.Spherical().setFromVector3(this.target);
@@ -228,6 +231,20 @@ export class Stage {
     dest.radius = T.MathUtils.clamp(dest.radius / zoom, 2.35, 14);
     this.target.setFromSpherical(dest);
     this.custom = true;
+    this.moving = true;
+  }
+  // Seated eye 48 cm above the playing surface. Sight down the selected
+  // line of play from the student's side, with extra room on narrow phones.
+  seated(from: T.Vector3, to: T.Vector3) {
+    const side = from.clone().sub(to);
+    side.y = 0;
+    if (side.lengthSq() < 0.001) side.z = 1;
+    side.normalize();
+    this.custom = true;
+    // Place the eye behind the active pen, even after a pen moves off-centre.
+    this.target.copy(from).addScaledVector(side, 4.15).setY(4.8);
+    this.focusPoint.copy(from).lerp(to, 0.46).setY(0);
+    this.shift.set(0, 0);
     this.moving = true;
   }
   frame(view: View) {
@@ -366,7 +383,9 @@ export class Stage {
       r.render(this.live, c);
       return;
     }
-    if (this.free) {
+    if (this.free || (this.custom && this.moving)) {
+      // Keep depth live while moving. Rebuild the static cache on settling.
+      this.dirty = true;
       // Exploration uses a shared depth buffer with no cached projections.
       r.setRenderTarget(null);
       r.clear();

@@ -1,6 +1,6 @@
 {
   "name": "pen-fight-3d",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "description": "Pen Fight 3D · Last Bell",
   "scripts": {
     "test": "vitest run",
@@ -10,7 +10,7 @@
     "lint": "prettier --check \"src/**/*.{ts,tsx,css}\" \"server/**/*.mjs\" \"tests/**/*.{ts,mjs}\" vite.config.ts",
     "test:e2e": "node tests/browser.mjs",
     "start": "node --import tsx server/index.mjs",
-    "rooms": "node tests/rooms.mjs"
+    "rooms": "node tests/rooms.mjs && node tests/ranked.mjs && node tests/ratings.mjs"
   },
   "keywords": [],
   "author": "",

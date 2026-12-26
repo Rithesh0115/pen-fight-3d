@@ -1,7 +1,10 @@
 import { defineConfig } from "vite";
 export default defineConfig({
   server: {
-    proxy: { "/socket.io": { target: "http://localhost:4173", ws: true } },
+    proxy: {
+      "/leaderboard": "http://localhost:4173",
+      "/socket.io": { target: "http://localhost:4173", ws: true },
+    },
   },
   build: {
     chunkSizeWarningLimit: 850,

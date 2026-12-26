@@ -108,7 +108,8 @@ export class Highlight {
     const tick = this.poses.length;
     this.poses.push(poses);
     poses.forEach((pose, i) => {
-      if (!this.fall && pose.p.y < -0.08) this.fall = { index: i, tick };
+      if (!this.fall && this.poses[0][i].p.y >= -0.08 && pose.p.y < -0.08)
+        this.fall = { index: i, tick };
       if (chalk)
         this.broken.forEach((t, j) => {
           if (t === Infinity && strikesChalk(pose, kits[i], j))
