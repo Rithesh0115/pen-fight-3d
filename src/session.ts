@@ -1,3 +1,6 @@
+import { Cup, Highlight } from "./game/highlights";
+import { equipped } from "./game/duel";
+import { ShotEffects } from "./world/shotEffects";
 import { Traveller, type Seat } from "./world/movement";
 import * as T from "three";
 import { Duel, State, Mode, Shot, axis, clamp, hz, heading } from "./game/duel";
@@ -12,6 +15,8 @@ import { AudioRoom } from "./sound";
 export type Panel =
   | "explore"
   | "home"
+  | "tournament"
+  | "upgrades"
   | "settings"
   | "collection"
   | "environment"
@@ -27,6 +32,10 @@ type Pref = Visual & {
   names: string[];
   volume: number;
   level: number;
+  points: number;
+  ability: number;
+  cinema: boolean;
+  showHand: boolean;
   mute: boolean;
 };
 export function preferences(): Pref {
@@ -42,6 +51,10 @@ export function preferences(): Pref {
     names: ["Blue", "Red"],
     level: 1,
     volume: 45,
+    points: 0,
+    ability: 0,
+    cinema: true,
+    showHand: true,
     mute: false,
   };
   try {
@@ -75,6 +88,60 @@ export class Session {
   models: T.Group[] = [];
   shadows: T.Group[] = [];
   indicator = aimGuide();
+  extras = new ShotEffects();
+  cup?: Cup;
+  prediction = true;
+  lastShot?: Highlight;
+  replay?: { time: number; start: number; end: number; cinema: boolean };
+  windup?: { shot: Shot; boost: boolean; time: number };
+  released?: { shot: Shot; index: number };
+  get ability() {
+    return equipped(this.pref.ability, this.pref.points);
+  }
+  get canReplay() {
+    return (
+      !!this.lastShot &&
+      !this.windup &&
+      this.mode !== "Online" &&
+      !this.spectating &&
+      this.state.phase !== "moving"
+    );
+  }
+  showReplay(cinema = false) {
+    if (!this.canReplay || !this.lastShot || this.panel !== "play") return;
+    const clip = this.lastShot;
+    const fall = clip.fall;
+    const start = cinema && fall ? Math.max(0, fall.tick / hz - 0.48) : -0.2;
+    const end =
+      cinema && fall
+        ? Math.min(clip.duration, fall.tick / hz + 0.12)
+        : clip.duration;
+    this.clear();
+    this.cameraPanel = false;
+    this.replay = { time: start, start, end, cinema };
+    this.changed();
+  }
+  endReplay() {
+    this.replay = undefined;
+    this.changed();
+  }
+  resetClip() {
+    this.lastShot = this.windup = this.replay = this.released = undefined;
+  }
+  begin(shot: Shot, boost: boolean) {
+    if (this.pref.showHand && !this.pref.reduce && !this.spectating) {
+      this.windup = { shot: { ...shot }, boost, time: -0.2 };
+      this.changed();
+    } else this.releaseShot(shot, boost);
+  }
+  releaseShot(shot: Shot, boost: boolean) {
+    if (!this.d.shoot(shot, boost, this.ability)) return;
+    this.lastShot = new Highlight(this.state.poses, this.lastShot?.broken);
+    this.released = { shot, index: this.d.turn };
+    this.state = this.d.snapshot();
+    this.sound.tap("fire");
+    this.changed();
+  }
   yaw = 0.14;
   pitch = 0.34;
   zoom = 1;
@@ -92,14 +159,14 @@ export class Session {
   ) {
     this.d = new Duel(this.mode, pref.kits);
     this.state = this.d.snapshot();
-    stage.live.add(this.indicator.root);
+    stage.live.add(this.indicator.root, this.extras.root);
     this.shadows = pref.kits.map(() => makeShadow(stage.art));
     stage.live.add(...this.shadows);
     this.rebuild(pref.kits);
     this.cancel = controls(
       stage,
       () =>
-        this.canPlay()
+        this.canPlay() && !this.cameraKeys.size
           ? {
               pose: this.state.poses[this.state.turn],
               model: this.state.kits[this.state.turn].model,
@@ -115,8 +182,8 @@ export class Session {
       () =>
         this.roaming()
           ? "travel"
-          : this.panel === "play"
-            ? this.orbiting
+          : this.cameraActive()
+            ? this.cameraPanel
               ? "orbit"
               : "aim"
             : "other",
@@ -148,7 +215,34 @@ export class Session {
   }
   travel = new Traveller();
   spectating = false;
-  orbiting = false;
+  cameraKeys = new Set<string>();
+  cameraPanel = false;
+  cameraActive() {
+    return (
+      this.panel === "play" &&
+      !this.replay &&
+      !this.spectating &&
+      !["round", "finished"].includes(this.state.phase)
+    );
+  }
+  cameraStep() {
+    const k = this.cameraKeys;
+    return [
+      Number(k.has("KeyD")) - Number(k.has("KeyA")),
+      Number(k.has("KeyW")) - Number(k.has("KeyS")),
+      Number(k.has("KeyE")) - Number(k.has("KeyQ")),
+    ] as const;
+  }
+  pressCamera(code: string) {
+    if (!this.cameraActive() || this.cameraKeys.has(code)) return;
+    this.cancel();
+    this.cameraKeys.add(code);
+    this.stage.moveMatch(...this.cameraStep(), 0.32 * this.pref.speed);
+    this.invalidate = true;
+  }
+  releaseCamera(code: string) {
+    this.cameraKeys.delete(code);
+  }
   near?: Seat;
   locked = false;
   roaming() {
@@ -156,12 +250,16 @@ export class Session {
       this.panel === "explore" || (this.panel === "play" && this.spectating)
     );
   }
-  release = (e: KeyboardEvent) => this.travel.keys.delete(e.code);
+  release = (e: KeyboardEvent) => {
+    this.travel.keys.delete(e.code);
+    this.releaseCamera(e.code);
+  };
   guard = (e: PointerEvent) => {
     if (!this.roaming() && e.target !== this.stage.canvas) this.cancel();
   };
   clear = () => {
     this.travel.clear();
+    this.cameraKeys.clear();
     this.cancel();
   };
   lockChanged = () => {
@@ -199,7 +297,8 @@ export class Session {
   }
   orbit() {
     this.cancel();
-    this.orbiting = !this.orbiting;
+    this.cameraKeys.clear();
+    this.cameraPanel = !this.cameraPanel;
     this.changed();
   }
   flight() {
@@ -207,7 +306,6 @@ export class Session {
     const t = this.travel;
     if (this.panel === "play" && !this.spectating) {
       this.spectating = true;
-      this.orbiting = false;
       t.reset();
       t.position.copy(this.stage.camera.position);
       t.yaw = Math.atan2(t.position.x, t.position.z);
@@ -222,7 +320,7 @@ export class Session {
   }
   returnToDesk() {
     this.unlock();
-    this.spectating = this.orbiting = false;
+    this.spectating = false;
     this.stage.frame(this.viewTop ? "top" : "desk");
     this.transition();
   }
@@ -286,9 +384,27 @@ export class Session {
       this.open("pause");
   };
   keys = (e: KeyboardEvent) => {
+    if (this.replay) {
+      if (e.key === "Escape") this.endReplay();
+      return;
+    }
     if (
-      e.target instanceof HTMLInputElement ||
-      e.target instanceof HTMLSelectElement
+      (e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement) &&
+      (this.panel !== "play" ||
+        ![
+          "KeyA",
+          "KeyD",
+          "KeyW",
+          "KeyS",
+          "KeyQ",
+          "KeyE",
+          "KeyR",
+          "KeyC",
+          "KeyF",
+          "KeyO",
+          "Escape",
+        ].includes(e.code))
     )
       return;
     if (this.roaming()) {
@@ -338,6 +454,16 @@ export class Session {
       ["round", "finished"].includes(this.state.phase)
     )
       return;
+    if (
+      !e.altKey &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      ["KeyW", "KeyA", "KeyS", "KeyD", "KeyQ", "KeyE"].includes(e.code)
+    ) {
+      e.preventDefault();
+      this.pressCamera(e.code);
+      return;
+    }
     if (!e.repeat && !e.ctrlKey && !e.metaKey) {
       if (e.code === "KeyO") this.orbit();
       if (e.code === "KeyF") this.flight();
@@ -369,7 +495,9 @@ export class Session {
     const travel = this.roaming();
     this.unlock();
     if (panel !== "play") {
-      this.orbiting = this.spectating = false;
+      this.replay = undefined;
+      this.cameraPanel = false;
+      this.spectating = false;
     }
     if (panel === "explore") {
       this.leave();
@@ -382,7 +510,8 @@ export class Session {
       return;
     }
     if (travel) this.transition();
-    if (panel === "settings" || panel === "help") this.back = this.panel;
+    if (panel === "settings" || panel === "help" || panel === "upgrades")
+      this.back = this.panel;
     if (panel === "home") {
       this.leave();
       this.mode = "Solo";
@@ -404,6 +533,7 @@ export class Session {
     return (
       this.panel === "play" ||
       this.panel === "pause" ||
+      this.panel === "upgrades" ||
       (["help", "settings"].includes(this.panel) && this.back === "pause")
     );
   }
@@ -411,13 +541,19 @@ export class Session {
     this.open(
       this.panel === "pause"
         ? "play"
-        : this.panel === "settings" || this.panel === "help"
+        : this.panel === "settings" ||
+            this.panel === "help" ||
+            this.panel === "upgrades"
           ? this.back
           : "home",
     );
   }
-  start(mode: Mode) {
-    this.orbiting = this.spectating = false;
+  start(mode: Mode, cup?: Cup) {
+    this.resetClip();
+    this.cup = cup;
+    this.samples = [];
+    this.cameraPanel = false;
+    this.spectating = false;
     if (this.stage.custom) this.stage.frame("desk");
     this.d.dispose();
     this.d = new Duel(mode, this.pref.kits);
@@ -453,6 +589,7 @@ export class Session {
     this.changed();
   }
   names() {
+    if (this.cup) return this.cup.pair;
     return this.mode === "Online"
       ? this.netNames
       : [
@@ -465,8 +602,9 @@ export class Session {
   }
   canPlay() {
     return (
+      !this.windup &&
+      !this.replay &&
       !this.spectating &&
-      !this.orbiting &&
       this.panel === "play" &&
       this.state.phase === "aim" &&
       !this.pending &&
@@ -475,7 +613,8 @@ export class Session {
     );
   }
   flick() {
-    if (!this.canPlay() || this.stage.moving) return;
+    if (!this.canPlay()) return;
+    this.stage.holdMatchView();
     this.cancel();
     if (this.mode === "Online") {
       if (!this.nets?.connected) return;
@@ -485,12 +624,9 @@ export class Session {
         serial: this.state.serial,
         shot: this.shot,
       });
-    } else {
-      if (!this.d.shoot(this.shot, this.boost)) return;
-      this.state = this.d.snapshot();
-    }
-    this.sound.tap("fire");
-    this.changed();
+      this.sound.tap("fire");
+      this.changed();
+    } else this.begin(this.shot, this.boost);
   }
   next() {
     if (this.mode === "Online") {
@@ -499,8 +635,17 @@ export class Session {
         this.nets.emit("again", this.roundID);
         this.changed();
       }
-    } else if (this.state.phase === "finished") this.start(this.mode);
-    else if (this.d.next()) {
+    } else if (this.state.phase === "finished") {
+      if (this.cup) {
+        this.cup.record(this.state.winner);
+        if (this.cup.winners.length === 3) {
+          this.open("tournament");
+          return;
+        }
+      }
+      this.start(this.mode, this.cup);
+    } else if (this.d.next()) {
+      this.resetClip();
       this.state = this.d.snapshot();
       this.aim();
       this.changed();
@@ -508,26 +653,52 @@ export class Session {
   }
   advance(dt: number) {
     if (this.panel !== "play" || this.mode === "Online") return;
+    if (this.replay) {
+      this.replay.time += dt * 0.35;
+      this.invalidate = true;
+      if (this.replay.time >= this.replay.end) this.endReplay();
+      return;
+    }
+    if (this.windup) {
+      this.windup.time += dt;
+      this.invalidate = true;
+      if (this.windup.time < 0) return;
+      const { shot, boost, time } = this.windup;
+      this.windup = undefined;
+      this.releaseShot(shot, boost);
+      dt = time;
+    }
     if (this.bot() && this.d.turn === 1 && this.d.phase === "aim") {
       this.think += dt;
       if (this.think > 0.78) {
-        this.d.shoot(
+        this.begin(
           choose(this.state, this.pref.level),
           this.mode === "Arcade" && this.d.boosts[1],
         );
-        this.sound.tap("fire");
+        return;
       }
     }
     if (this.d.phase !== "moving") return;
     this.lag += dt;
     while (this.lag >= 1 / hz && this.d.phase === "moving") {
       this.d.step();
+      this.lastShot?.record(
+        this.d.pose(),
+        this.state.kits,
+        this.mode === "Practice",
+      );
       this.lag -= 1 / hz;
     }
     const before = this.state;
     this.state = this.d.snapshot();
     this.effects(before);
     if (this.state.phase === "aim") this.aim();
+    if (this.state.phase === "round" || this.state.phase === "finished") {
+      if (this.mode === "Arcade" && this.state.winner === 0)
+        this.set({ points: this.pref.points + 1 });
+      if (this.lastShot?.fall && this.pref.cinema && !this.pref.reduce)
+        this.showReplay(true);
+    }
     this.invalidate = true;
     if (before.phase !== this.state.phase) this.refresh();
   }
@@ -549,6 +720,11 @@ export class Session {
     this.last = ms;
     const playing = this.state.phase === "moving";
     this.advance(dt);
+    if (!this.cameraActive()) this.cameraKeys.clear();
+    if (this.cameraActive() && this.cameraKeys.size) {
+      if (this.stage.moveMatch(...this.cameraStep(), dt * 5 * this.pref.speed))
+        this.invalidate = true;
+    }
     if (this.roaming()) {
       this.deskScale ??= this.stage.scale;
       const t = this.travel;
@@ -632,7 +808,12 @@ export class Session {
     if (this.stage.moving || this.invalidate) {
       this.stage.update(ms);
       this.paint();
-      this.stage.render();
+      const clip = this.lastShot,
+        r = this.replay;
+      if (r?.cinema && clip?.fall) {
+        const edge = clip.poses[clip.fall.tick][clip.fall.index].p;
+        this.stage.render(edge, (r.time - r.start) / (r.end - r.start));
+      } else this.stage.render();
       this.invalidate = false;
     }
     this.frame = requestAnimationFrame(this.tick);
@@ -641,6 +822,34 @@ export class Session {
     const inspect = this.panel === "collection",
       match = this.inGame();
     const s = this.state;
+    const clip = this.lastShot,
+      time = this.replay?.time ?? clip?.duration ?? 0;
+    const poses = this.replay && clip ? clip.sample(time) : s.poses;
+    this.extras.preview(
+      s,
+      this.shot,
+      this.canPlay() && this.mode === "Practice" && this.prediction,
+    );
+    this.extras.chalk(
+      match && this.mode === "Practice",
+      clip,
+      time,
+      this.pref.reduce,
+    );
+    const index = this.windup ? s.turn : (this.released?.index ?? 0);
+    const handVisible =
+      match &&
+      !this.spectating &&
+      this.pref.showHand &&
+      !this.pref.reduce &&
+      (this.windup || (this.released && (this.replay || s.phase === "moving")));
+    this.extras.poseHand(
+      this.windup ? s.poses : (clip?.poses[0] ?? s.poses),
+      index,
+      s.kits[index].model,
+      this.windup?.shot ?? this.released?.shot ?? this.shot,
+      handVisible ? (this.windup?.time ?? time) : 1,
+    );
     this.models.forEach((model, i) => {
       const sh = this.shadows[i];
       model.visible = !inspect || this.focus === i;
@@ -652,11 +861,11 @@ export class Session {
         return;
       }
       model.scale.setScalar(1);
-      const { p, q } = s.poses[i];
+      const { p, q } = poses[i];
       if (match) {
         model.position.copy(p);
         model.quaternion.copy(q);
-        model.visible = p.y > -0.28;
+        model.visible = p.y > (this.replay ? -5 : -0.28);
       } else {
         const phone = this.stage.camera.aspect < 0.86;
         model.position.set(
@@ -683,6 +892,8 @@ export class Session {
       );
   }
   leave() {
+    this.cup = undefined;
+    this.resetClip();
     this.nets?.emit("leave");
     this.nets?.disconnect();
     this.nets = undefined;

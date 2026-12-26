@@ -32,30 +32,51 @@ export async function navigation({ browser, load, click, screen, frames }) {
     await p.keyboard.press("e");
     await click(p, "Start match");
     await p.getByText("Your turn").waitFor();
-    await click(p, "Orbit");
+    const before = await p.screenshot();
+    await p.keyboard.down("d");
+    await frames(p);
+    await p.keyboard.up("d");
+    await p.keyboard.press("e");
+    await p.keyboard.press("w");
+    await frames(p);
+    assert.notDeepEqual(await p.screenshot(), before);
+    await p.getByText("Your turn").waitFor();
+    assert.equal(
+      await p.getByRole("button", { name: "Flick", exact: true }).count(),
+      1,
+    );
     await p.mouse.move(420, 310);
-    await p.mouse.down();
-    await p.mouse.move(830, 348, { steps: 2 });
-    await p.mouse.up();
-    await p.mouse.wheel(0, 82);
-    await screen(p, "orbit");
-    await click(p, "Focus pen");
-    await frames(p);
-    await click(p, "Swap sides");
-    await frames(p);
-    await click(p, "Return to aim");
-    await p.getByText("Your turn").waitFor();
-    await p.mouse.move(610, 330);
     await p.mouse.down({ button: "right" });
-    await p.mouse.move(696, 354);
+    await p.mouse.move(830, 348, { steps: 2 });
     await p.mouse.up({ button: "right" });
-    await frames(p);
+    await p.mouse.wheel(0, 82);
+    await screen(p, "live-match-camera");
+    await click(p, "Move view");
+    await p.mouse.move(510, 355);
+    await p.mouse.down();
+    await p.mouse.move(580, 382);
+    await p.mouse.up();
     await p.getByText("Your turn").waitFor();
+    await click(p, "Focus pen");
+    await click(p, "Swap sides");
+    await click(p, "Raise camera");
+    await screen(p, "live-camera-panel");
+    await click(p, "Close camera controls");
+    await p.getByText("Your turn").waitFor();
+    assert.equal(
+      await p.getByRole("button", { name: "Flick", exact: true }).count(),
+      1,
+    );
     await click(p, "Fly");
     await p.keyboard.press("Space");
     assert.equal(await p.getByRole("button", { name: "Flick" }).count(), 0);
     await p.keyboard.press("Escape");
     await p.getByText("Your turn").waitFor();
+    await p.keyboard.press("a");
+    await p.keyboard.press("e");
+    await frames(p);
+    await click(p, "Flick");
+    await p.getByText(/In motion|CPU is aiming|scores|Draw/).waitFor();
     await click(p, "Pause");
     await click(p, "Main menu");
     if (process.env.BENCH) {
@@ -116,11 +137,15 @@ export async function navigation({ browser, load, click, screen, frames }) {
   await touch("touchEnd");
   await frames(q);
   await q.getByText("Blue to flick").waitFor();
-  await click(q, "Orbit");
-  await touch("touchStart", [300, 200]);
-  await touch("touchMove", [545, 235]);
+  await click(q, "Move view");
+  await touch("touchStart", [293, 188]);
+  await touch("touchMove", [360, 194]);
   await touch("touchEnd");
-  await click(q, "Aim");
+  await q.getByText("Blue to flick").waitFor();
+  await click(q, "Orbit left");
+  await click(q, "Raise camera");
+  await screen(q, "live-camera-mobile");
+  await click(q, "Close camera controls");
   await frames(q);
   await q.getByText("Blue to flick").waitFor();
   await touch("touchStart", [405, 217]);

@@ -145,3 +145,44 @@ test.each([
       }
   }
 });
+
+test.each([0, 1, 2])(
+  "live match movement stays clear and preserves pen ray mapping in room %i",
+  (id) => {
+    Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720 });
+    const room = classroom(art, id, 1, 2);
+    const camera = new PerspectiveCamera(40, 1280 / 720, 0.05, 125);
+    const stage: Stage = Object.assign(Object.create(Stage.prototype), {
+      camera,
+      settings: { reduce: true },
+      target: new Vector3(),
+      center: new Vector3(),
+      focusPoint: new Vector3(),
+      shift: new Vector2(),
+      offset: new Vector2(),
+    });
+    stage.frame("desk");
+    stage.update(0, true);
+    const first = stage.target.clone();
+    stage.moveMatch(0, 0, 1, 0.5);
+    expect(stage.target.y).toBeGreaterThan(first.y);
+    expect(Math.hypot(stage.target.x, stage.target.z)).toBeCloseTo(
+      Math.hypot(first.x, first.z),
+    );
+    const raised = stage.target.clone();
+    stage.moveMatch(0, 1, 0, 0.4);
+    expect(stage.target.y).toBeCloseTo(raised.y);
+    expect(Math.hypot(stage.target.x, stage.target.z)).toBeLessThan(
+      Math.hypot(raised.x, raised.z),
+    );
+    for (let n = 0; n < 180; n++) {
+      stage.moveMatch(n < 90 ? 1 : -1, Math.sin(n / 8), Math.cos(n / 13), 0.7);
+      stage.update(n + 1, true);
+      expect(blocked(camera.position, room, false)).toBe(false);
+      const point = strikeAt(initial(n % 2, 0.06), 1, 0);
+      const ndc = point.clone().project(camera);
+      const hit = stage.ray((1 + ndc.x) * 640, (1 - ndc.y) * 360, point.y);
+      expect(hit!.distanceTo(point)).toBeLessThan(1e-5);
+    }
+  },
+);

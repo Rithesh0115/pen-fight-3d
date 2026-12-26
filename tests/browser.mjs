@@ -1,3 +1,5 @@
+import { benchmark } from "./benchmark.mjs";
+import { features } from "./features.mjs";
 import { navigation } from "./navigation.mjs";
 import binary from "@sparticuz/chromium";
 import { chromium } from "playwright";
@@ -70,8 +72,17 @@ try {
     executablePath: await binary.executablePath(),
     args: [...binary.args, "--no-sandbox", "--enable-unsafe-swiftshader"],
   });
-  if (process.env.NAV) {
-    await navigation({ browser, load, click, screen, frames });
+  if (process.env.NAV === "benchmark") {
+    await benchmark({ browser, load, click, frames, screen });
+    assert.deepEqual(errors, []);
+  } else if (process.env.NAV) {
+    await (process.env.NAV === "features" ? features : navigation)({
+      browser,
+      load,
+      click,
+      screen,
+      frames,
+    });
     assert.deepEqual(errors, []);
   } else {
     const ctx = await browser.newContext({

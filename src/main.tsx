@@ -1,7 +1,8 @@
 import { Navigation, Fullscreen } from "./navigation";
 import React, { useReducer, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { boot } from "./game/duel";
+import { Cup } from "./game/highlights";
+import { abilities, boot } from "./game/duel";
 import { Session, preferences } from "./session";
 import { Stage } from "./world/stage";
 import { loadArt, rooms, lights } from "./world/surfaces";
@@ -9,6 +10,7 @@ import { pens, colors } from "./game/spec";
 import "./style.css";
 
 const paths = {
+  cup: "M6 3h12v5a6 6 0 0 1-12 0z M6 5H2q0 7 5 7M18 5h4q0 7-5 7M12 14v6m-5 1h10",
   compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16.5 7.5l-3 6-6 3 3-6z",
   settings:
     "M4 7h7m4 0h5M4 17h3m4 0h9M15 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
@@ -106,7 +108,17 @@ function App({ g }: { g: Session }) {
       }
     />
   );
+  const [entrants, setEntrants] = useState(["Blue", "Red", "Mint", "Gold"]);
+  const roster = entrants.map((n) => n.trim());
+  const valid =
+    roster.every(Boolean) &&
+    new Set(roster.map((n) => n.toLowerCase())).size === 4;
   const own = g.canPlay();
+  const finishedCup = g.cup && s.phase === "finished";
+  const broken = g.lastShot?.broken.filter((t) => t !== Infinity).length ?? 0;
+  const replayButton = g.canReplay && (
+    <button onClick={() => g.showReplay()}>Replay</button>
+  );
   const title =
     s.winner < 0
       ? "Draw"
@@ -164,9 +176,14 @@ function App({ g }: { g: Session }) {
                 Arcade
               </button>
             </div>
-            <button className="explore" onClick={() => g.open("explore")}>
-              <Icon id="compass" /> Explore classroom <Icon id="arrow" />
-            </button>
+            <div className="more-modes">
+              <button className="explore" onClick={() => g.open("explore")}>
+                <Icon id="compass" /> Explore classroom
+              </button>
+              <button className="explore" onClick={() => g.open("tournament")}>
+                <Icon id="cup" /> Tournament
+              </button>
+            </div>
             <div className="links">
               <button onClick={() => g.open("collection")}>
                 <Icon id="pen" />
@@ -273,7 +290,17 @@ function App({ g }: { g: Session }) {
         </section>
       )}
       {g.roaming() && <Navigation g={g} />}
-      {match && panel === "play" && !g.spectating && (
+      {g.replay && (
+        <section className="replay-ui">
+          <div className="glass">
+            <strong>{g.replay.cinema ? "Knockout" : "Replay"} · 0.35×</strong>
+            <button onClick={() => g.endReplay()}>
+              {g.replay.cinema ? "Skip" : "Return to match"}
+            </button>
+          </div>
+        </section>
+      )}
+      {match && panel === "play" && !g.replay && !g.spectating && (
         <>
           <header className="gamehead">
             <Brand />
@@ -286,10 +313,33 @@ function App({ g }: { g: Session }) {
               g.open("pause"),
             )}
           </nav>
+          {s.phase === "aim" && !g.windup && (
+            <div className="shot-tools">
+              {g.mode === "Practice" && (
+                <button
+                  aria-pressed={g.prediction}
+                  onClick={() => {
+                    g.prediction = !g.prediction;
+                    g.changed();
+                  }}
+                >
+                  Paths {g.prediction ? "on" : "off"}
+                </button>
+              )}
+              {g.mode === "Arcade" && (
+                <button onClick={() => g.open("upgrades")}>Upgrades</button>
+              )}
+              {replayButton}
+            </div>
+          )}
           <div className="lensbar glass">
-            <button aria-pressed={g.orbiting} onClick={() => g.orbit()}>
-              <Icon id={g.orbiting ? "aim" : "compass"} />
-              {g.orbiting ? "Aim" : "Orbit"}
+            <button
+              aria-pressed={g.cameraPanel}
+              onClick={() => g.orbit()}
+              title="Show camera controls (O)"
+            >
+              <Icon id="compass" />
+              Move view
             </button>
             <button onClick={() => g.flight()}>Fly</button>
             <button
@@ -301,6 +351,72 @@ function App({ g }: { g: Session }) {
             </button>
             <Fullscreen />
           </div>
+          {g.cameraPanel && g.cameraActive() && (
+            <div className="match-camera glass">
+              <div className="camera-guide">
+                <strong>Drag to rotate</strong>
+                <button
+                  aria-label="Close camera controls"
+                  onClick={() => g.orbit()}
+                >
+                  ×
+                </button>
+              </div>
+              <small>Hold the buttons or use WASD + Q/E</small>
+              <div className="camera-pad">
+                {[
+                  ["KeyA", "←", "Orbit left"],
+                  ["KeyW", "＋", "Move closer"],
+                  ["KeyD", "→", "Orbit right"],
+                  ["KeyQ", "↓", "Lower camera"],
+                  ["KeyS", "−", "Move farther"],
+                  ["KeyE", "↑", "Raise camera"],
+                ].map(([key, symbol, name]) => (
+                  <button
+                    key={key}
+                    aria-label={name}
+                    title={name}
+                    onPointerDown={(e) => {
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      g.pressCamera(key);
+                    }}
+                    onPointerUp={() => g.releaseCamera(key)}
+                    onPointerCancel={() => g.releaseCamera(key)}
+                    onLostPointerCapture={() => g.releaseCamera(key)}
+                    onClick={(e) => {
+                      if (e.detail === 0) {
+                        g.pressCamera(key);
+                        g.releaseCamera(key);
+                      }
+                    }}
+                  >
+                    <b>{symbol}</b>
+                    <small>{key.slice(-1)}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="camera-presets">
+                <button
+                  onClick={() => {
+                    g.stage.orbit(Math.PI / 0.007, 0, 1);
+                    g.changed();
+                  }}
+                >
+                  Swap sides
+                </button>
+                <button
+                  disabled={s.phase !== "aim"}
+                  onClick={() => {
+                    g.stage.focusPen(s.poses[s.turn].p);
+                    g.changed();
+                  }}
+                >
+                  Focus pen
+                </button>
+              </div>
+              <small>Close to drag your pen from this angle.</small>
+            </div>
+          )}
           <div className="scores" aria-live="polite">
             <div>
               {[0, 1].map((i) => (
@@ -314,8 +430,8 @@ function App({ g }: { g: Session }) {
             </div>
             <small>
               {g.mode === "Practice"
-                ? "Practice"
-                : "Round " + s.round + " · First to 3"}
+                ? "Practice · Chalk " + broken + "/3"
+                : (g.cup?.label ?? "Round " + s.round) + " · First to 3"}
             </small>
           </div>
           {g.mode === "Online" && !g.ready ? (
@@ -323,12 +439,36 @@ function App({ g }: { g: Session }) {
           ) : s.phase === "round" || s.phase === "finished" ? (
             <div className="shade">
               <div className="glass modal">
-                <h2>{title}</h2>
+                <h2>
+                  {finishedCup && g.cup?.winners.length === 2
+                    ? names[s.winner] + " wins the tournament"
+                    : title}
+                </h2>
+                {g.cup && (
+                  <p>
+                    {g.cup.label} · {names.join(" vs ")} · {s.score.join(" – ")}
+                  </p>
+                )}
+                {g.mode === "Arcade" && (
+                  <p>
+                    {p.points} Arcade {p.points === 1 ? "point" : "points"}{" "}
+                    earned · {abilities[g.ability].name} equipped
+                  </p>
+                )}
+                {g.mode === "Practice" && <p>Chalk targets · {broken}/3</p>}
+                {replayButton}
                 {g.voted ? (
                   <p>Waiting for opponent…</p>
                 ) : (
-                  primary(s.phase === "round" ? "Next round" : "Rematch", () =>
-                    g.next(),
+                  primary(
+                    s.phase === "round"
+                      ? "Next round"
+                      : finishedCup
+                        ? ["Next semifinal", "Start final", "New tournament"][
+                            g.cup!.winners.length
+                          ]
+                        : "Rematch",
+                    () => g.next(),
                   )
                 )}
                 {s.phase === "finished" && (
@@ -344,36 +484,16 @@ function App({ g }: { g: Session }) {
           ) : (
             <div className="bottom">
               <div className="status">
-                {g.orbiting
-                  ? "Drag to orbit · Pinch or scroll to zoom"
-                  : s.phase === "moving"
-                    ? "In motion"
-                    : own
-                      ? g.mode === "Local"
-                        ? names[s.turn] + " to flick"
-                        : "Your turn"
-                      : g.bot()
-                        ? "CPU is aiming"
-                        : names[s.turn] + " to flick"}
+                {s.phase === "moving" || g.windup
+                  ? "In motion"
+                  : own
+                    ? g.mode === "Local"
+                      ? names[s.turn] + " to flick"
+                      : "Your turn"
+                    : g.bot()
+                      ? "CPU is aiming"
+                      : names[s.turn] + " to flick"}
               </div>
-              {g.orbiting && (
-                <>
-                  <div className="choices angles">
-                    <button
-                      onClick={() => g.stage.orbit(Math.PI / 0.007, 0, 1)}
-                    >
-                      Swap sides
-                    </button>
-                    <button
-                      disabled={s.phase !== "aim"}
-                      onClick={() => g.stage.focusPen(s.poses[s.turn].p)}
-                    >
-                      Focus pen
-                    </button>
-                  </div>
-                  {primary("Return to aim", () => g.orbit())}
-                </>
-              )}
               {own && (
                 <div className="hud glass">
                   {g.mode === "Arcade" && (
@@ -386,7 +506,7 @@ function App({ g }: { g: Session }) {
                       }}
                     >
                       <Icon id="bolt" />
-                      {s.boosts[s.turn] ? "Boost" : "Used"}
+                      {s.boosts[s.turn] ? abilities[g.ability].name : "Used"}
                     </button>
                   )}
                   <label className="aim">
@@ -429,16 +549,32 @@ function App({ g }: { g: Session }) {
                   </button>
                 </div>
               )}
-              {own && s.serial === 0 && (
-                <div className="hint">
-                  Pull back and release to flick, or tap to aim.
-                </div>
-              )}
+              <div className="match-camera-hint">
+                {g.cameraPanel ? (
+                  "Drag to rotate · Close Move view to aim"
+                ) : (
+                  <>
+                    <span className="desktop-camera-hint">
+                      WASD move · Q/E height · Right-drag orbit · Scroll zoom
+                    </span>
+                    <span className="touch-camera-hint">
+                      Two fingers rotate / zoom · Move view for camera buttons
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </>
       )}
-      {["settings", "online", "help", "pause"].includes(panel) && (
+      {[
+        "settings",
+        "online",
+        "help",
+        "pause",
+        "tournament",
+        "upgrades",
+      ].includes(panel) && (
         <section className="shade">
           <div className="glass modal">
             <div className="row">
@@ -446,6 +582,8 @@ function App({ g }: { g: Session }) {
               <h2>
                 {
                   {
+                    tournament: "Tournament",
+                    upgrades: "Arcade upgrades",
                     settings: "Settings",
                     online: "Play online",
                     help: "How to play",
@@ -454,6 +592,77 @@ function App({ g }: { g: Session }) {
                 }
               </h2>
             </div>
+            {panel === "tournament" && (
+              <>
+                <p>
+                  Four players share one screen. Win three rounds to advance.
+                  The two winners meet in the final.
+                </p>
+                {[0, 1].map((i) => (
+                  <div key={i} className="bracket">
+                    <small>Semifinal {i + 1}</small>
+                    <div className="row">
+                      {[i * 2, i * 2 + 1].map((j) => (
+                        <React.Fragment key={j}>
+                          {j % 2 === 1 && <b>vs</b>}
+                          <input
+                            aria-label={"Entrant " + (j + 1)}
+                            value={entrants[j]}
+                            maxLength={14}
+                            onChange={(e) =>
+                              setEntrants(
+                                entrants.map((n, k) =>
+                                  k === j ? e.target.value : n,
+                                ),
+                              )
+                            }
+                          />
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {!valid && <small>Enter four different names.</small>}
+                <button
+                  className="primary"
+                  disabled={!valid}
+                  onClick={() => g.start("Local", new Cup(roster))}
+                >
+                  Start tournament <Icon id="arrow" />
+                </button>
+              </>
+            )}
+            {panel === "upgrades" && (
+              <>
+                <p>
+                  {p.points} points · Earn a point each time you score in
+                  Arcade. Activate your equipped ability once per round.
+                </p>
+                {abilities.map(({ name, cost, description }, i) => (
+                  <button
+                    className="ability"
+                    key={name}
+                    aria-pressed={g.ability === i}
+                    disabled={p.points < cost}
+                    onClick={() => {
+                      g.boost = false;
+                      g.set({ ability: i });
+                    }}
+                  >
+                    <span>
+                      <b>{name}</b>
+                      <small>{description}</small>
+                    </span>
+                    {p.points < cost
+                      ? "Unlock at " + cost
+                      : g.ability === i
+                        ? "Equipped"
+                        : "Equip"}
+                  </button>
+                ))}
+                {primary("Return to match", close)}
+              </>
+            )}
             {panel === "settings" && (
               <>
                 {(["sensitivity", "speed", "height"] as const).map((key) => (
@@ -498,6 +707,24 @@ function App({ g }: { g: Session }) {
                   />
                 </label>
                 <label className="row">
+                  Knockout camera
+                  <input
+                    type="checkbox"
+                    disabled={p.reduce}
+                    checked={!p.reduce && p.cinema}
+                    onChange={(e) => g.set({ cinema: e.target.checked })}
+                  />
+                </label>
+                <label className="row">
+                  Flick animation
+                  <input
+                    type="checkbox"
+                    disabled={p.reduce}
+                    checked={!p.reduce && p.showHand}
+                    onChange={(e) => g.set({ showHand: e.target.checked })}
+                  />
+                </label>
+                <label className="row">
                   Mute
                   <input
                     type="checkbox"
@@ -524,7 +751,9 @@ function App({ g }: { g: Session }) {
                 )}
                 {primary("Resume", close)}
                 {g.mode !== "Online" && (
-                  <button onClick={() => g.start(g.mode)}>Restart match</button>
+                  <button onClick={() => g.start(g.mode, g.cup)}>
+                    Restart match
+                  </button>
                 )}
                 <button onClick={() => g.open("settings")}>Settings</button>
                 <button onClick={() => g.open("help")}>How to play</button>
@@ -548,13 +777,14 @@ function App({ g }: { g: Session }) {
                   Flick. Use the camera for a top view.
                 </p>
                 <p>
-                  Arcade gives each player one boost per round. Practice lets
-                  you take every turn.
+                  Score in Arcade to unlock Turbo and Brake. In Practice, break
+                  the chalk targets and preview both paths. Use Replay after a
+                  local shot to see it in slow motion.
                 </p>
                 <p>
-                  Choose Orbit or right-drag to circle the desk. Scroll or pinch
-                  to zoom. Choose Aim to shoot. Fly lets you watch a live match.
-                  Return with Match.
+                  Use WASD and Q/E to move, or right-drag to circle the desk.
+                  Scroll or pinch to zoom. Aim and flick from any angle. Fly
+                  lets you watch a live match. Return with Match.
                 </p>
                 <p>
                   In Explore classroom, use WASD or the left stick. Drag to

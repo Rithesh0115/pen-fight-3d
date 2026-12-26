@@ -1,6 +1,6 @@
 {
   "name": "pen-fight-3d",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Pen Fight 3D · Last Bell",
   "scripts": {
     "test": "vitest run",

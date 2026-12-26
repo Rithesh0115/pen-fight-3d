@@ -1,4 +1,4 @@
-# Last Bell · V4 architecture
+# Last Bell · V4.1 architecture
 
 The first view is a player's seat in a classroom in coastal Karnataka. Honey teak, blue ink, warm window light and mint aiming marks are the palette. A single viewport stays mounted from the opening shot to the result. The HUD sits in screen space. The aim guide belongs on the wood.
 
@@ -14,9 +14,19 @@ The first view is a player's seat in a classroom in coastal Karnataka. Honey tea
 
 Walking uses horizontal yaw and flight follows pitch. Speed, standing height and turn sensitivity persist with existing preferences. A seat remembers the previous walking position. Separate camera positions use a short fade, while orbit and zoom use interpolation. Reduced motion snaps. The orbit envelope keeps the lens above nearby chair backs. Focus pen looks at a snapshot of the active pen. It does not track the pen through a shot.
 
-`world/controls.ts` owns a pointer sequence until release or cancellation. Right drag, Orbit and navigation gestures bypass the shot handler. A second contact discards the pending shot. Wheel input, camera switches, loss of capture, blur and resize cancel drags. The on-screen stick and movement buttons have their own pointer capture. The browser may reject mouse lock or fullscreen, in which case regular dragging and viewport sizing still work.
+`world/controls.ts` owns a pointer sequence until release or cancellation. Right drag, Move view and navigation gestures bypass the shot handler. A second contact discards the pending shot. Wheel input, camera switches, loss of capture, blur and resize cancel drags. The on-screen stick and movement buttons have their own pointer capture. The browser may reject mouse lock or fullscreen, in which case regular dragging and viewport sizing still work.
 
 During a match, navigation only changes the local camera and controls. Local simulation, CPU turns and server snapshots continue. Returning to the desk restores a gameplay view. Walking after a finished online match leaves the room explicitly. Camera positions and gestures never enter the Socket.IO protocol.
+
+## Camera and local shot effects
+
+During a turn, A and D move around the vertical axis. W and S change the horizontal radius and Q and E change lens height. The spherical limits retain clearance above the surrounding chairs. The on-screen controls send the same inputs. Beginning a shot freezes a custom camera at its displayed position so both pointer samples project onto the same plane. Opening Move view routes drags to rotation and retains the current world-space aim for Flick.
+
+An offline windup holds a copy of the shot for 200 ms and applies one impulse at contact. The procedural hand moves along the impulse direction and retracts as the pens slide. Reduced motion and online play skip the windup. The last offline shot stores up to 601 pairs of poses at 120 Hz. Slow motion samples those poses while the live simulation and CPU timer wait. A separate camera renders the fall directly into the viewport, leaving the player's projection and the cached room intact. Scores, upgrades and other simulation events run only on the original shot.
+
+Practice calculates two approximate paths by running a disposable Rapier world from the current poses. The result is cached until a pen pose, model or shot changes. The preview starts from rest and does not copy the solver contact history. Instanced dots show the paths. A barrel-to-target distance check at each physics tick records when a chalk stick breaks, so the same fragments scatter on replay. Chalk has no impulse response.
+
+The tournament bracket wraps three local duels and advances only on a finished match. Arcade stores points and the equipped ability in local preferences. Boost multipliers apply only to Arcade. The server still creates an Online duel and accepts the original shot schema.
 
 ## Rendering
 

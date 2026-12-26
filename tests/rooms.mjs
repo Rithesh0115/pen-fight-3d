@@ -36,7 +36,7 @@ async function reject(c, event, arg) {
 }
 try {
   await wait(processHandle.stdout, "data");
-  assert.equal((await (await fetch(url + "/healthz")).json()).version, "4.0.0");
+  assert.equal((await (await fetch(url + "/healthz")).json()).version, "4.1.0");
   const a = client(),
     b = client(),
     c = client();

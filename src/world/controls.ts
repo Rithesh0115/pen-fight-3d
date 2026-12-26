@@ -89,7 +89,9 @@ export function controls(
         return;
       }
     }
-    if (e.button !== 0 || drag || stage.moving) return;
+    if (e.button !== 0 || drag) return;
+    if (m === "aim" && stage.custom) stage.holdMatchView();
+    if (stage.moving) return;
     const target = active();
     if (!target && stage.view !== "inspect") return;
     const start = stage.ray(e.clientX, e.clientY, target?.pose.p.y);
@@ -121,7 +123,7 @@ export function controls(
       drag.y = e.clientY;
       return false;
     }
-    if (active()?.pose !== target.pose) return false;
+    if (stage.moving || active()?.pose !== target.pose) return false;
     const point = stage.ray(e.clientX, e.clientY, target.pose.p.y);
     if (!point || Math.hypot(e.clientX - x, e.clientY - y) < 10) return false;
     const delta = start.clone().sub(point);
@@ -136,6 +138,10 @@ export function controls(
     if (!cameraGesture) {
       if (drag && e.buttons !== 1) {
         abandonShot();
+        if (mode() === "aim" && e.buttons & 2) {
+          cameraGesture = true;
+          points.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
+        }
         return;
       }
       move(e);
