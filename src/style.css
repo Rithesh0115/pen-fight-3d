@@ -769,3 +769,82 @@ header {
     width: 24px;
   }
 }
+
+@media (max-height: 690px) and (orientation: portrait) {
+  .menu {
+    bottom: var(--safe);
+  }
+  .menu .brand {
+    bottom: calc(100dvh - 78px);
+  }
+  .menu .solo,
+  .modes {
+    gap: 5px;
+  }
+  .modes button,
+  .menu .solo .primary {
+    min-height: 40px;
+  }
+  .menu .choices button {
+    min-height: 30px;
+  }
+  .links {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .modes button {
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  .links button {
+    font-size: 12px;
+    padding: 0;
+  }
+  .menu .brand {
+    font-size: 27px;
+  }
+  .inspect .glass {
+    padding: 11px;
+  }
+  .inspect .row {
+    gap: 4px;
+  }
+  .inspect .row button {
+    font-size: 11px;
+  }
+  .status {
+    font-size: 10px;
+  }
+}
+@media (max-height: 390px) and (orientation: landscape) {
+  .inspect .row {
+    display: flex;
+  }
+  .inspect .zoom {
+    bottom: -12px;
+  }
+  .inspect .glass {
+    gap: 2px;
+  }
+  .menu .brand {
+    margin-bottom: 6px;
+  }
+}
+
+@media (max-height: 390px) and (orientation: landscape) {
+  .inspect .row input {
+    min-height: 34px;
+  }
+  .inspect .row .choices button {
+    min-height: 27px;
+  }
+  .inspect .row .choices {
+    padding: 2px;
+  }
+}
+.loading.failed {
+  background:
+    linear-gradient(#0713108a, #071310ed),
+    url("/preview.jpg") center/cover;
+}

@@ -18,6 +18,8 @@ export class Stage {
     samples: 0,
   });
   screen = new T.Scene();
+  composite = new T.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  background = new T.Scene();
   flatCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   settings: Visual;
   view: View = "intro";
@@ -46,6 +48,8 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.buffer.texture.colorSpace = T.SRGBColorSpace;
+    this.composite.texture.colorSpace = T.SRGBColorSpace;
+    this.background.background = this.composite.texture;
     this.live.environment = art.env;
     this.live.environmentIntensity = 1.03;
     const bg = new T.ShaderMaterial({
@@ -117,11 +121,13 @@ export class Stage {
     );
     this.renderer.setSize(w, h, false);
     this.buffer.setSize(this.canvas.width, this.canvas.height);
+    this.composite.setSize(this.canvas.width, this.canvas.height);
     this.frame(this.view);
     this.dirty = true;
   }
   frame(view: View) {
     this.view = view;
+    this.last = performance.now();
     const a = this.camera.aspect,
       phone = a < 0.86;
     const menu = view === "menu",
@@ -136,8 +142,12 @@ export class Stage {
     if (top) dir.set(0, 1, 0.0001);
     if (phone && !intro)
       dir.set(0, top ? 1 : 0.85, top ? 0.001 : 0.52).normalize();
+    const sideways = phone && !menu && !intro && !inspect;
+    if (sideways) dir.set(top ? -0.0001 : -0.32, 1, 0).normalize();
     const c = this.camera;
-    c.fov = (2 * Math.atan(0.68 / Math.min(1.84, a)) * 180) / Math.PI;
+    c.fov =
+      (2 * Math.atan((sideways ? 0.43 : 0.68) / Math.min(1.84, a)) * 180) /
+      Math.PI;
     this.shift.set(
       menu && !phone ? -0.31 : 0,
       menu && phone
@@ -152,7 +162,7 @@ export class Stage {
             ? 0
             : 0.018,
     );
-    let length = inspect ? 2.38 : intro ? 10 : menu ? 6.65 : 6;
+    let length = inspect ? 2.66 : intro ? 10 : menu ? 6.65 : sideways ? 5 : 6;
     // Fit all four corners with space for the score and shot control.
     if (!intro && !inspect && !menu) {
       const test = c.clone();
@@ -183,9 +193,9 @@ export class Stage {
   update(ms: number, snap = false) {
     const c = this.camera;
     const blend =
-      snap || this.settings.reduce
+      snap || this.settings.reduce || (ms - this.last > 190 && this.last > 0)
         ? 1
-        : 1 - Math.exp(-Math.min(120, ms - this.last) / 145);
+        : 1 - Math.exp(-Math.max(0, Math.min(120, ms - this.last)) / 145);
     this.last = ms;
     if (this.moving) {
       c.position.lerp(this.target, blend);
@@ -225,10 +235,14 @@ export class Stage {
             : this.view === "menu"
               ? 1.25
               : 0.52;
+      r.setRenderTarget(this.composite);
+      r.clear();
+      r.render(this.screen, this.flatCamera);
+      r.setRenderTarget(null);
       this.dirty = false;
     }
     r.clear();
-    r.render(this.screen, this.flatCamera);
+    r.render(this.background, this.flatCamera);
     r.render(this.live, this.camera);
   }
   ray(x: number, y: number, height = 0) {
@@ -247,6 +261,7 @@ export class Stage {
     for (const s of [this.room.scene, this.screen, this.live]) disposeScene(s);
     Object.values(this.art).forEach((t) => t.dispose());
     this.buffer.dispose();
+    this.composite.dispose();
     this.renderer.dispose();
   }
 }

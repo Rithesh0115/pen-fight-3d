@@ -105,6 +105,7 @@ export class Session {
       () => this.flick(),
       (x, y, z) => this.rotate(x, y, z),
     );
+    this.sound.light(pref.time);
     this.sound.setVolume(pref.mute ? 0 : pref.volume);
     stage.frame("menu");
     this.frame = requestAnimationFrame(this.tick);
@@ -126,6 +127,7 @@ export class Session {
   }
   set(p: Partial<Pref>) {
     this.pref = { ...this.pref, ...p };
+    if (p.quality !== undefined) this.stage.scale = 1;
     try {
       localStorage.setItem("lastbell3", JSON.stringify(this.pref));
     } catch {}
@@ -253,7 +255,7 @@ export class Session {
   rotate(x: number, y: number, z: number) {
     this.yaw += x * 0.012;
     this.pitch += y * 0.015;
-    this.zoom = clamp(this.zoom + z, 0.62, 1.85);
+    this.zoom = clamp(this.zoom + z, 0.62, 1.79);
     this.changed();
   }
   names() {
@@ -339,10 +341,34 @@ export class Session {
     if (now.phase !== before.phase && ["round", "finished"].includes(now.phase))
       this.sound.tap("fall");
   }
+  // Only measure continuously simulated frames. Idle redraws and camera cuts
+  // must not influence resolution. Change scale once the shot settles.
+  samples: number[] = [];
   tick = (ms: number) => {
     const dt = Math.min(0.16, (ms - this.last) / 1000);
     this.last = ms;
+    const playing = this.state.phase === "moving";
     this.advance(dt);
+    if (playing && !this.stage.moving && this.mode !== "Online") {
+      this.samples.push(dt);
+      if (this.state.phase !== "moving" && this.samples.length >= 6) {
+        const mean =
+          this.samples.reduce((x, y) => x + y, 0) / this.samples.length;
+        const goal = innerWidth < 760 ? 1 / 30 : 1 / 60;
+        const scale = clamp(
+          this.stage.scale +
+            (mean > goal * 1.35 ? -0.12 : mean < goal * 1.07 ? 0.06 : 0),
+          0.66,
+          1,
+        );
+        this.samples = [];
+        if (scale !== this.stage.scale) {
+          this.stage.scale = scale;
+          this.stage.resize();
+          this.stage.update(ms, true);
+        }
+      }
+    }
     if (this.stage.moving || this.invalidate) {
       this.stage.update(ms);
       this.paint();

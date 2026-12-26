@@ -167,7 +167,10 @@ function App({ g }: { g: Session }) {
                 <Icon id="pen" />
                 Pen collection
               </button>
-              <button onClick={() => g.open("environment")}>
+              <button
+                aria-label={"Environment · " + rooms[p.room]}
+                onClick={() => g.open("environment")}
+              >
                 <Icon id="room" />
                 {rooms[p.room]}
               </button>
@@ -559,5 +562,6 @@ start().catch((e) => {
   console.error(e);
   app.innerHTML =
     '<div class="loading"><div class="brand">Pen Fight <b>3D</b></div><p></p><button onclick="location.reload()">Retry</button></div>';
+  app.querySelector(".loading")!.classList.add("failed");
   app.querySelector("p")!.textContent = e.message;
 });
