@@ -25,7 +25,7 @@ const api = createServer((req, res) => {
     return res.end(
       JSON.stringify({
         ok: true,
-        version: "3.0.0",
+        version: "4.0.0",
         build: process.env.RENDER_GIT_COMMIT?.slice(0, 12) ?? "local",
       }),
     );
@@ -245,5 +245,5 @@ io.on("connection", (socket) => {
 api.listen(
   Number(process.env.PORT || 4173),
   process.env.HOST || "127.0.0.1",
-  () => console.log("Last Bell V3 ready"),
+  () => console.log("Last Bell V4 ready"),
 );

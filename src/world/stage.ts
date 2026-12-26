@@ -1,3 +1,4 @@
+import type { Traveller } from "./movement";
 import * as T from "three";
 import { Art, disposeScene } from "./surfaces";
 import { classroom } from "./room";
@@ -49,7 +50,28 @@ export class Stage {
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.buffer.texture.colorSpace = T.SRGBColorSpace;
     this.composite.texture.colorSpace = T.SRGBColorSpace;
-    this.background.background = this.composite.texture;
+    // Restore both attachments when reusing a still camera. Without depth,
+    // live pens would be visible through the desk or foreground furniture.
+    this.background.add(
+      new T.Mesh(
+        new T.PlaneGeometry(2, 2),
+        new T.ShaderMaterial({
+          uniforms: {
+            t: { value: this.composite.texture },
+            depth: { value: this.buffer.depthTexture },
+          },
+          vertexShader:
+            "varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,0.,1.);}",
+          fragmentShader: `uniform sampler2D t,depth; varying vec2 vUv;
+      void main(){
+        gl_FragDepth=texture2D(depth,vUv).r;
+        gl_FragColor=texture2D(t,vUv);
+        #include <colorspace_fragment>
+      }`,
+          depthFunc: T.AlwaysDepth,
+        }),
+      ),
+    );
     this.live.environment = art.env;
     this.live.environmentIntensity = 1.03;
     const bg = new T.ShaderMaterial({
@@ -122,10 +144,50 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     this.buffer.setSize(this.canvas.width, this.canvas.height);
     this.composite.setSize(this.canvas.width, this.canvas.height);
-    this.frame(this.view);
+    if (!this.free && !this.custom) this.frame(this.view);
+    else this.camera.updateProjectionMatrix();
     this.dirty = true;
   }
+  center = new T.Vector3();
+  focusPoint = new T.Vector3();
+  focusPen(p: { x: number; y: number; z: number }) {
+    this.focusPoint.copy(p);
+    this.target.setLength(4.6);
+    this.orbit(0, 0, 1);
+  }
+  free = false;
+  custom = false;
+  present(t: Traveller) {
+    const c = this.camera;
+    this.free = true;
+    this.moving = false;
+    this.dirty = true;
+    c.position.copy(t.position);
+    c.rotation.set(t.tilt, t.yaw, 0, "YXZ");
+    c.fov = c.aspect < 0.86 ? 86 : 65;
+    c.zoom = t.lens;
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+  }
+  orbit(dx: number, dy: number, zoom: number) {
+    const dest = new T.Spherical().setFromVector3(this.target);
+    dest.theta -= dx * 0.007;
+    dest.phi = T.MathUtils.clamp(
+      dest.phi - dy * 0.006,
+      0.002,
+      Math.PI / 2 - 0.34,
+    );
+    dest.radius = T.MathUtils.clamp(dest.radius / zoom, 2.35, 14);
+    this.target.setFromSpherical(dest);
+    this.custom = true;
+    this.moving = true;
+  }
   frame(view: View) {
+    const cut = this.free;
+    this.focusPoint.setScalar(0);
+    if (cut) this.center.setScalar(0);
+    this.free = this.custom = false;
+    this.camera.zoom = 1;
     this.view = view;
     this.last = performance.now();
     const a = this.camera.aspect,
@@ -186,11 +248,16 @@ export class Stage {
       }
     }
     this.target.copy(dir).multiplyScalar(length);
+    if (cut) {
+      this.camera.position.copy(this.target);
+      this.offset.copy(this.shift);
+    }
     this.moving = true;
     this.dirty = true;
   }
   offset = new T.Vector2();
   update(ms: number, snap = false) {
+    if (this.free) return;
     const c = this.camera;
     const blend =
       snap || this.settings.reduce || (ms - this.last > 190 && this.last > 0)
@@ -198,17 +265,28 @@ export class Stage {
         : 1 - Math.exp(-Math.max(0, Math.min(120, ms - this.last)) / 145);
     this.last = ms;
     if (this.moving) {
-      c.position.lerp(this.target, blend);
+      // Follow the arc even when switching sides so a transition never
+      // crosses through the playing surface.
+      const from = new T.Spherical().setFromVector3(c.position);
+      const to = new T.Spherical().setFromVector3(this.target);
+      const angle = to.theta - from.theta;
+      from.theta += blend * Math.atan2(Math.sin(angle), Math.cos(angle));
+      from.phi += (to.phi - from.phi) * blend;
+      from.radius += (to.radius - from.radius) * blend;
+      c.position.setFromSpherical(from);
       this.offset.lerp(this.shift, blend);
+      this.center.lerp(this.focusPoint, blend);
       if (
         c.position.distanceTo(this.target) < 0.012 &&
-        this.offset.distanceTo(this.shift) < 0.002
+        this.offset.distanceTo(this.shift) < 0.002 &&
+        this.center.distanceTo(this.focusPoint) < 0.002
       ) {
         this.moving = false;
         c.position.copy(this.target);
         this.offset.copy(this.shift);
+        this.center.copy(this.focusPoint);
       }
-      c.lookAt(0, 0, 0);
+      c.lookAt(this.center);
       c.updateProjectionMatrix();
       c.projectionMatrix.elements[8] = this.offset.x;
       c.projectionMatrix.elements[9] = this.offset.y;
@@ -219,6 +297,14 @@ export class Stage {
   }
   render() {
     const r = this.renderer;
+    if (this.free) {
+      // Exploration uses a shared depth buffer with no cached projections.
+      r.setRenderTarget(null);
+      r.clear();
+      r.render(this.room.scene, this.camera);
+      r.render(this.live, this.camera);
+      return;
+    }
     if (this.dirty) {
       r.setRenderTarget(this.buffer);
       r.clear();
@@ -243,6 +329,8 @@ export class Stage {
     }
     r.clear();
     r.render(this.background, this.flatCamera);
+    // The collection viewer presents an enlarged, freely rotating model.
+    if (this.view === "inspect") r.clearDepth();
     r.render(this.live, this.camera);
   }
   ray(x: number, y: number, height = 0) {
@@ -258,7 +346,8 @@ export class Stage {
   }
   dispose() {
     this.room.sun.shadow.dispose();
-    for (const s of [this.room.scene, this.screen, this.live]) disposeScene(s);
+    for (const s of [this.room.scene, this.screen, this.background, this.live])
+      disposeScene(s);
     Object.values(this.art).forEach((t) => t.dispose());
     this.buffer.dispose();
     this.composite.dispose();

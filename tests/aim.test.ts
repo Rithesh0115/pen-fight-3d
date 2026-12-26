@@ -19,6 +19,8 @@ test.each([
     const stage = Object.assign(Object.create(Stage.prototype), {
       camera: new PerspectiveCamera(40, w / h, 0.05, 125),
       target: new Vector3(),
+      center: new Vector3(),
+      focusPoint: new Vector3(),
       settings: { reduce: true },
       shift: new Vector2(),
       offset: new Vector2(),

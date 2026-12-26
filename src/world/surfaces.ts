@@ -127,7 +127,43 @@ export async function loadArt() {
     c.fillRect(0, 197, 512, 50);
   });
   env.mapping = T.EquirectangularReflectionMapping;
-  return { wood, garden, normal, rough, plaster, tile, board, shade, env };
+  const foliage = drawing(256, 256, (c) => {
+    const seed = random(452);
+    for (let i = 0; i < 115; i++) {
+      const x = 256 * seed(),
+        y = 256 * seed(),
+        l = 22 + Math.floor(seed() * 28);
+      for (let j = 0; j < 44; j++) {
+        c.fillStyle =
+          "hsl(" + (75 + seed() * 30) + " 42% " + (l + seed() * 16) + "%)";
+        c.beginPath();
+        c.ellipse(
+          x + seed() * 32 - 16,
+          y + seed() * 36 - 18,
+          2 + seed() * 4,
+          2.6,
+          seed() * Math.PI,
+          0,
+          Math.PI * 2,
+        );
+        c.fill();
+      }
+    }
+  });
+  foliage.wrapS = foliage.wrapT = T.RepeatWrapping;
+  foliage.repeat.set(4, 2);
+  return {
+    wood,
+    garden,
+    normal,
+    rough,
+    plaster,
+    tile,
+    board,
+    shade,
+    env,
+    foliage,
+  };
 }
 export type Art = Awaited<ReturnType<typeof loadArt>>;
 export function disposeScene(group: T.Object3D) {
