@@ -49,6 +49,8 @@ export function controls(
   update: (s: Shot) => void,
   fire: () => void,
   rotate: (dx: number, dy: number, dz: number) => void,
+  mode: () => "travel" | "orbit" | "aim" | "other",
+  navigate: (dx: number, dy: number, zoom: number) => void,
 ) {
   const canvas = stage.canvas;
   let drag: null | {
@@ -58,12 +60,41 @@ export function controls(
     start: T.Vector3;
     target: Target | null;
   } = null;
+  // A pointer belongs to a camera gesture or a shot for its whole lifetime.
+  // Once a second finger arrives no release in that sequence can fire.
+  const points = new Map<number, T.Vector2>();
+  let cameraGesture = false;
+  let original: Shot | undefined;
+  const abandonShot = () => {
+    if (original && drag?.target && active()?.pose === drag.target.pose)
+      update(original);
+    original = undefined;
+    drag = null;
+  };
+  const reset = () => {
+    abandonShot();
+    cameraGesture = false;
+    points.clear();
+  };
+  canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
+    const m = mode();
+    if (m !== "other") {
+      if (e.button !== 0 && e.button !== 2) return;
+      canvas.setPointerCapture(e.pointerId);
+      points.set(e.pointerId, new T.Vector2(e.clientX, e.clientY));
+      if (m !== "aim" || points.size > 1 || e.button === 2 || cameraGesture) {
+        abandonShot();
+        cameraGesture = true;
+        return;
+      }
+    }
     if (e.button !== 0 || drag || stage.moving) return;
     const target = active();
     if (!target && stage.view !== "inspect") return;
     const start = stage.ray(e.clientX, e.clientY, target?.pose.p.y);
     if (!start) return;
+    original = target?.shot;
     if (target) {
       const { pose, model } = target,
         d = axis(pose.q);
@@ -90,7 +121,7 @@ export function controls(
       drag.y = e.clientY;
       return false;
     }
-    if (!active()) return false;
+    if (active()?.pose !== target.pose) return false;
     const point = stage.ray(e.clientX, e.clientY, target.pose.p.y);
     if (!point || Math.hypot(e.clientX - x, e.clientY - y) < 10) return false;
     const delta = start.clone().sub(point);
@@ -101,9 +132,54 @@ export function controls(
     });
     return true;
   };
-  canvas.onpointermove = move;
+  canvas.onpointermove = (e) => {
+    if (!cameraGesture) {
+      if (drag && e.buttons !== 1) {
+        abandonShot();
+        return;
+      }
+      move(e);
+      return;
+    }
+    const p = points.get(e.pointerId);
+    if (!p || document.pointerLockElement === canvas) return;
+    const other = [...points.values()].find((a) => a !== p);
+    const dist = other ? other.distanceTo(p) : 0;
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    p.set(e.clientX, e.clientY);
+    navigate(
+      dx / points.size,
+      dy / points.size,
+      other && dist > 5
+        ? Math.max(0.6, Math.min(1.6, other.distanceTo(p) / dist))
+        : 1,
+    );
+  };
+  canvas.onclick = (e) => {
+    if (
+      mode() === "travel" &&
+      e.pointerType === "mouse" &&
+      !document.pointerLockElement &&
+      canvas.requestPointerLock
+    ) {
+      try {
+        canvas.requestPointerLock()?.catch(() => {});
+      } catch {}
+    }
+  };
+  canvas.onmousemove = (e) => {
+    if (document.pointerLockElement === canvas && mode() === "travel")
+      navigate(e.movementX, e.movementY, 1);
+  };
   canvas.onpointerup = (e) => {
+    points.delete(e.pointerId);
+    if (cameraGesture || e.button !== 0) {
+      if (!points.size) reset();
+      return;
+    }
     if (!drag || drag.id !== e.pointerId) return;
+    original = undefined;
     if (move(e)) fire();
     else if (drag.target && active()) {
       const { pose, model, shot } = drag.target;
@@ -113,16 +189,23 @@ export function controls(
     }
     drag = null;
   };
-  canvas.onpointercancel = canvas.onlostpointercapture = () => {
-    drag = null;
+  canvas.onpointercancel = reset;
+  canvas.onlostpointercapture = (e) => {
+    if (points.has(e.pointerId) || drag?.id === e.pointerId) reset();
   };
   canvas.onwheel = (e) => {
     if (stage.view === "inspect") {
       e.preventDefault();
       rotate(0, 0, -e.deltaY * 0.001);
+    } else if (mode() !== "other") {
+      e.preventDefault();
+      reset();
+      navigate(
+        0,
+        0,
+        Math.exp(-clamp(e.deltaY * (e.deltaMode ? 16 : 1), -320, 320) * 0.0016),
+      );
     }
   };
-  return () => {
-    drag = null;
-  };
+  return reset;
 }

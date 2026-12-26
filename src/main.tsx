@@ -1,3 +1,4 @@
+import { Navigation, Fullscreen } from "./navigation";
 import React, { useReducer, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { boot } from "./game/duel";
@@ -8,6 +9,7 @@ import { pens, colors } from "./game/spec";
 import "./style.css";
 
 const paths = {
+  compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16.5 7.5l-3 6-6 3 3-6z",
   settings:
     "M4 7h7m4 0h5M4 17h3m4 0h9M15 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
   camera: "M3 8h4l2-3h6l2 3h4v12H3zM16 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
@@ -162,6 +164,9 @@ function App({ g }: { g: Session }) {
                 Arcade
               </button>
             </div>
+            <button className="explore" onClick={() => g.open("explore")}>
+              <Icon id="compass" /> Explore classroom <Icon id="arrow" />
+            </button>
             <div className="links">
               <button onClick={() => g.open("collection")}>
                 <Icon id="pen" />
@@ -267,7 +272,8 @@ function App({ g }: { g: Session }) {
           </div>
         </section>
       )}
-      {match && panel === "play" && (
+      {g.roaming() && <Navigation g={g} />}
+      {match && panel === "play" && !g.spectating && (
         <>
           <header className="gamehead">
             <Brand />
@@ -280,6 +286,21 @@ function App({ g }: { g: Session }) {
               g.open("pause"),
             )}
           </nav>
+          <div className="lensbar glass">
+            <button aria-pressed={g.orbiting} onClick={() => g.orbit()}>
+              <Icon id={g.orbiting ? "aim" : "compass"} />
+              {g.orbiting ? "Aim" : "Orbit"}
+            </button>
+            <button onClick={() => g.flight()}>Fly</button>
+            <button
+              title="Reset camera"
+              aria-label="Reset camera"
+              onClick={() => g.resetCamera()}
+            >
+              ↺
+            </button>
+            <Fullscreen />
+          </div>
           <div className="scores" aria-live="polite">
             <div>
               {[0, 1].map((i) => (
@@ -310,22 +331,49 @@ function App({ g }: { g: Session }) {
                     g.next(),
                   )
                 )}
+                {s.phase === "finished" && (
+                  <button onClick={() => g.open("explore")}>
+                    {g.mode === "Online"
+                      ? "Leave and explore"
+                      : "Explore classroom"}
+                  </button>
+                )}
                 <button onClick={() => g.open("home")}>Main menu</button>
               </div>
             </div>
           ) : (
             <div className="bottom">
               <div className="status">
-                {s.phase === "moving"
-                  ? "In motion"
-                  : own
-                    ? g.mode === "Local"
-                      ? names[s.turn] + " to flick"
-                      : "Your turn"
-                    : g.bot()
-                      ? "CPU is aiming"
-                      : names[s.turn] + " to flick"}
+                {g.orbiting
+                  ? "Drag to orbit · Pinch or scroll to zoom"
+                  : s.phase === "moving"
+                    ? "In motion"
+                    : own
+                      ? g.mode === "Local"
+                        ? names[s.turn] + " to flick"
+                        : "Your turn"
+                      : g.bot()
+                        ? "CPU is aiming"
+                        : names[s.turn] + " to flick"}
               </div>
+              {g.orbiting && (
+                <>
+                  <div className="choices angles">
+                    <button
+                      onClick={() => g.stage.orbit(Math.PI / 0.007, 0, 1)}
+                    >
+                      Swap sides
+                    </button>
+                    <button
+                      disabled={s.phase !== "aim"}
+                      onClick={() => g.stage.focusPen(s.poses[s.turn].p)}
+                    >
+                      Focus pen
+                    </button>
+                  </div>
+                  {primary("Return to aim", () => g.orbit())}
+                </>
+              )}
               {own && (
                 <div className="hud glass">
                   {g.mode === "Arcade" && (
@@ -408,6 +456,33 @@ function App({ g }: { g: Session }) {
             </div>
             {panel === "settings" && (
               <>
+                {(["sensitivity", "speed", "height"] as const).map((key) => (
+                  <label key={key} className="row">
+                    <span>
+                      {
+                        {
+                          sensitivity: "Look sensitivity",
+                          speed: "Move speed",
+                          height: "Eye height",
+                        }[key]
+                      }{" "}
+                      <small>
+                        {key === "height"
+                          ? Math.round(p.height * 10) + " cm"
+                          : p[key].toFixed(1) + "×"}
+                      </small>
+                    </span>
+                    <input
+                      type="range"
+                      aria-label={key}
+                      min={key === "height" ? 13 : 0.4}
+                      max={key === "height" ? 19 : 2.5}
+                      step=".1"
+                      value={p[key]}
+                      onChange={(e) => g.set({ [key]: +e.target.value })}
+                    />
+                  </label>
+                ))}
                 <label>Graphics</label>
                 <Options
                   items={["Low", "Medium", "High", "Ultra"]}
@@ -475,6 +550,16 @@ function App({ g }: { g: Session }) {
                 <p>
                   Arcade gives each player one boost per round. Practice lets
                   you take every turn.
+                </p>
+                <p>
+                  Choose Orbit or right-drag to circle the desk. Scroll or pinch
+                  to zoom. Choose Aim to shoot. Fly lets you watch a live match.
+                  Return with Match.
+                </p>
+                <p>
+                  In Explore classroom, use WASD or the left stick. Drag to
+                  look, or click for mouse control. Press E near a seat. Use F
+                  to fly and R to reset.
                 </p>
                 <small>
                   Arrow keys aim and adjust power · Space flicks · C changes

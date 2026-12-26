@@ -1,3 +1,5 @@
+import { completeRoom } from "./architecture";
+import type { Seat } from "./movement";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { Art, random } from "./surfaces";
@@ -63,6 +65,8 @@ export function classroom(
   };
   const leg = mat("#232a2d", 0.5, 0.61),
     chair = old ? timber : mat(lab ? "#4c8c85" : "#175c79");
+  const solids: T.Box3[] = [],
+    seats: Seat[] = [];
   const batches = new Map<T.Material, Map<T.BufferGeometry, T.Matrix4[]>>();
   const cube = new T.BoxGeometry(),
     round = new RoundedBoxGeometry(1, 1, 1, 1, 0.077),
@@ -92,6 +96,11 @@ export function classroom(
           new T.Vector3(w, h, d),
         ),
       );
+    if (m !== blob && x >= -22 && z >= -34) {
+      if (!g.boundingBox) g.computeBoundingBox();
+      const box = g.boundingBox!.clone().applyMatrix4(entries.get(g)!.at(-1)!);
+      if (box.max.y > -7.45) solids.push(box);
+    }
   }
   const blob = new T.MeshBasicMaterial({
     map: art.shade,
@@ -112,7 +121,9 @@ export function classroom(
     0.36,
     90,
   );
-  add(wall, 0, 10, -34, 74, 36, 0.7);
+  add(wall, 14, 10, -34, 42, 36, 0.7);
+  add(wall, -15, 21, -34, 17, 14, 0.7);
+  add(wall, -15, -4, -34, 17, 8, 0.7);
   add(wall, 34, 10, -4, 0.4, 36, 60);
   add(wall, 0, 27, -3, 70, 0.5, 70);
   add(
@@ -125,12 +136,6 @@ export function classroom(
     0.3,
   );
   add(trim, 0, -0.67, -33.3, 70, 0.18, 0.3);
-  const view = new T.MeshBasicMaterial({
-    map: art.garden,
-    color: ["#fff7e2", "#fffde3", "#a6bfd0", "#e7a795"][time],
-  });
-  add(view, -27, 5, 0, 0.2, 48, 86);
-  add(view, -15, 7, -32.94, 17, 14, 0.08);
   for (let x = -23; x <= -7; x += 4) add(trim, x, 7, -32.74, 0.26, 14, 0.35);
   for (let y = 0; y <= 14; y += 3.5) add(trim, -15, y, -32.73, 17, 0.16, 0.34);
   add(trim, -15, 0, -32.45, 17, 0.37, 1.16);
@@ -219,15 +224,11 @@ export function classroom(
   const ink = mat("#113749"),
     glass = mat("#98d4e4", 0.23, 0.15),
     leaf = mat("#53763a");
-  for (let x of [-16, -8, 0, 8, 16, 24])
-    for (let z of [-24, -14, 0, 12]) {
+  for (let x of [-16, -5.5, 0, 5.5, 16, 24])
+    for (let z of [-25, -12.5, 0, 13]) {
       const hero = x === 0 && z === 0;
-      if (
-        (z === -14 && x === 0) ||
-        (z === 0 && Math.abs(x) === 8) ||
-        (z === 12 && Math.abs(x) < 16)
-      )
-        continue;
+      if (!hero && (x === 0 || (z >= 0 && Math.abs(x) < 10))) continue;
+      seats.push({ x, z, hero });
       const far = Math.hypot(x, z) > 19;
       if (hero) add(desk, 0, -0.16, 0, 1, 1, 1, top);
       else add(lab ? leg : timber, x, -0.16, z, 6.4, 0.32, 4.2, round);
@@ -253,18 +254,18 @@ export function classroom(
       }
       add(old ? timber : leg, x, -1.45, z - 1.55, 5.3, 1.35, 0.16, round);
       shadow(x, -7.48, z, 10, 7);
-      if (hero) continue;
-      const cx = x + rng() - 0.5,
-        cz = z + 3.4 + rng() * 1.4;
+      const cx = hero ? x : x + rng() - 0.5,
+        cz = hero ? 4.15 : z + 4.08 + rng() * 0.58;
+      shadow(cx, -7.47, cz, 6, 5.5);
       add(chair, cx, -2.85, cz, 4, 0.39, 3.6, round);
       for (let s of [-1, 1]) {
         add(
           metal,
           cx + s * 1.56,
-          -3.3,
+          hero ? -3.62 : -3.3,
           cz + 1.44,
           0.18,
-          8.4,
+          hero ? 7.72 : 8.4,
           0.19,
           rod,
           0,
@@ -283,14 +284,24 @@ export function classroom(
           0.04,
         );
       }
-      if (!lab)
-        add(chair, cx, 0.18, cz + 1.86, 4.12, 1.96, 0.29, round, 0, 0.09);
+      add(
+        chair,
+        cx,
+        hero ? -0.42 : 0.18,
+        cz + 1.86,
+        4.12,
+        hero ? 1.52 : lab ? 1.2 : 1.96,
+        0.29,
+        round,
+        0,
+        0.09,
+      );
       if (!lab) {
         for (const side of [-1, 1])
           add(
             rivet,
             cx + side * 1.56,
-            0.22,
+            hero ? -0.38 : 0.22,
             cz + 2.018,
             0.105,
             0.05,
@@ -299,7 +310,7 @@ export function classroom(
             0,
             Math.PI / 2,
           );
-        if ((x === -8 && z === -14) || (x === 16 && z === -24)) {
+        if ((x === -16 && z === 0) || (x === 16 && z === -25)) {
           add(
             cloth,
             cx - 0.6,
@@ -328,7 +339,7 @@ export function classroom(
           add(covers[4], cx - 0.6, 0.27, cz + 3.46, 0.49, 0.33, 0.07, round);
         }
       }
-      if (quality === 0 && far) continue;
+      if (hero || (quality === 0 && far)) continue;
       if (lab) {
         for (let k = 0; k < 3; k++) {
           add(glass, x + k * 0.77, 0.67, z, 0.5, 1.34, 0.5, rod);
@@ -388,13 +399,50 @@ export function classroom(
         rng() * 2 - 1,
       );
   }
+  completeRoom(
+    add,
+    art,
+    old,
+    lab,
+    wall,
+    timber,
+    metal,
+    ivory,
+    trim,
+    round,
+    rod,
+    covers,
+  );
   for (let [m, geos] of batches)
     for (let [g, list] of geos) {
-      const mesh = new T.InstancedMesh(g, m, list.length);
-      list.forEach((mx, i) => mesh.setMatrixAt(i, mx));
-      mesh.receiveShadow = true;
-      mesh.castShadow = m !== view && m !== blob && m !== wall;
-      scene.add(mesh);
+      // Partition large batches so the frustum can discard whole rows.
+      const groups = new Map<number, T.Matrix4[]>();
+      for (const matrix of list) {
+        const cell =
+          list.length < 48 ? 0 : Math.floor((matrix.elements[14] + 32) / 21);
+        if (!groups.has(cell)) groups.set(cell, []);
+        groups.get(cell)!.push(matrix);
+      }
+      for (const list of groups.values()) {
+        const mesh = new T.InstancedMesh(g, m, list.length);
+        list.forEach((mx, i) => mesh.setMatrixAt(i, mx));
+        mesh.receiveShadow = true;
+        mesh.castShadow = !(m instanceof T.MeshBasicMaterial) && m !== wall;
+        mesh.computeBoundingSphere();
+        if (g === round && list.length >= 8) {
+          const lod = new T.LOD();
+          const low = new T.InstancedMesh(cube, m, list.length);
+          low.instanceMatrix = mesh.instanceMatrix;
+          low.castShadow = mesh.castShadow;
+          low.receiveShadow = true;
+          lod.position.copy(mesh.boundingSphere!.center);
+          low.position.copy(lod.position).negate();
+          mesh.position.copy(low.position);
+          lod.addLevel(mesh, 0);
+          lod.addLevel(low, mesh.boundingSphere!.radius + 16, 0.1);
+          scene.add(lod);
+        } else scene.add(mesh);
+      }
     }
   scene.background = new T.Color("#f4ead4");
   scene.fog = new T.FogExp2(wet ? "#abc3da" : "#ffe6bb", 0.005);
@@ -426,5 +474,5 @@ export function classroom(
   sun.shadow.bias = -0.00025;
   sun.shadow.radius = 3;
   scene.add(sun);
-  return { scene, sun };
+  return { scene, sun, solids, seats };
 }
