@@ -1,4 +1,4 @@
-# Pen Fight 3D · Last Bell V4
+# Pen Fight 3D · Last Bell V4.1
 
 [Play the game](https://pen-fight-3d-oi4q.onrender.com/) · [Architecture](docs/ARCHITECTURE.md) · [Test and performance report](docs/QA.md) · [Service health](https://pen-fight-3d-oi4q.onrender.com/healthz)
 
@@ -25,17 +25,40 @@ Choose **Explore classroom** to enter on foot. Walk forward to the desk with the
 
 Adjust eye height, speed and look sensitivity under **Settings**. **Walk** returns from flight to your walking anchor. Free movement stays inside the room.
 
-## See the shot from either side
+## Line up a shot from any side
 
-Choose **Orbit** or press **O** during play. Drag to circle the desk, try **Swap sides** or **Focus pen**, then select **Aim** to shoot from that angle. Right-drag also rotates the match camera. On touchscreens, two fingers rotate and zoom. A second touch cancels a pending shot. **Fly** lets you watch from anywhere while play continues. Use **← Match** to return to the desk.
+Move the camera while the match is running. Release the movement controls and shoot from the angle you chose. The desk and overhead button still gives you two quick views.
 
-| Across the desk | Spectator flight |
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Circle the desk and change tilt | Hold the right mouse button and drag | Slide two fingers together |
+| Orbit left or right | A / D | Open **Move view**, then drag with one finger or hold the arrows |
+| Approach or back away | W / S or mouse wheel | Pinch or hold + / − |
+| Lower or raise the camera | Q / E | Hold ↓ / ↑ |
+| Open or close the camera controls | O or **Move view** | **Move view** or × |
+| Inspect a shot | **Focus pen** or **Swap sides** | Same buttons |
+| Reset the view | R | ↺ |
+
+While **Move view** is open, dragging the scene moves the camera. You can still press **Flick**. Close the panel to aim by tapping or pulling the pen. Starting a two-finger gesture cancels a pending shot. **Fly** is for watching the action. Use **← Match** to return to play.
+
+| Across the desk | Touch controls |
 | --- | --- |
-| ![Orbit from the opposite side](docs/images/orbit.jpg) | ![Aerial classroom view](docs/images/flight.jpg) |
+| ![Looking over the opponent's pen during a turn](docs/images/live-match-camera.jpg) | ![Moving around a live duel on a phone](docs/images/live-camera-mobile.jpg) |
+
+## New ways to play
+
+- **Practice** gives you every turn. Break all three coloured chalk sticks with the barrel or tip. Tap **Paths** to toggle the mint and gold dots that estimate how both pens will move. The chalk scatters on impact without deflecting a pen.
+- **Tournament** is a four-player local knockout competition. Enter four different names, then pass the device between players for two semifinals and a final. Each match is first to three. A restart replays the current tie. Leaving the tournament clears the bracket.
+- **Arcade** awards one point when you score a round. Open **Upgrades** to equip an ability. Boost adds 18% speed. One point unlocks Turbo (+32%) and three unlock Brake (−28%) for short controlled shots. Activate your ability once per round. Progress stays in this browser.
+- **Replay** shows the last offline shot at 0.35×. A separate knockout camera follows the fall. Skip the cutaway, or press Escape to return. Reduced motion disables automatic camera cuts and the 3D flick animation. Both effects can also be switched off individually in Settings.
+
+| Practice paths | Arcade abilities |
+| --- | --- |
+| ![The two projected pen paths and chalk targets](docs/images/practice-paths.jpg) | ![Turbo equipped in the Arcade menu](docs/images/arcade-upgrades.jpg) |
 
 ## Start a match
 
-Choose a difficulty and press **Start match** for a solo duel. **Local duel** lets two players share a screen. In **Play online**, one player creates a room and shares the six-character code with a friend. **Practice** gives you every turn. **Arcade** adds a single boost per player each round.
+Choose a difficulty and press **Start match** for a solo duel. **Local duel** lets two players share a screen. In **Play online**, one player creates a room and shares the six-character code with a friend. Replays, abilities, predictions and the tournament bracket stay local. Camera movement is available online.
 
 | Action | Mouse or touchscreen | Keyboard |
 | --- | --- | --- |
@@ -90,6 +113,7 @@ npm run build
 npm run test:e2e
 NAV=desktop npm run test:e2e
 NAV=mobile npm run test:e2e
+NAV=features npm run test:e2e
 ```
 
 The integration and browser suites start isolated local servers. The browser test uses bundled Linux Chromium with SwiftShader. Set `CAPTURE=1` to refresh the gallery or `BENCH=1` to include the aim or walk benchmark. Run each browser suite separately on Linux.
@@ -98,4 +122,4 @@ The integration and browser suites start isolated local servers. The browser tes
 
 Use the repository root and the multi-stage Dockerfile on the main branch. Set `HOST=0.0.0.0`, use the service's `PORT` and set `ORIGIN` to `https://pen-fight-3d-oi4q.onrender.com`. The health check is `/healthz`. Compare its build field against the first twelve characters of the deployed commit.
 
-Run one instance. Rooms are in memory and expire after inactivity or a server restart. The game is publicly playable while this source repository stays private. V1 through V3 remain in Git history. [V3 baseline](https://github.com/Rithesh0115/pen-fight-3d/tree/7bbe71e3b2e3bb5757c130ed49e0a3ed338216a4).
+Run one instance. Rooms are in memory and expire after inactivity or a server restart. The game is publicly playable while this source repository stays private. V1 through V4 remain in Git history. [V3 baseline](https://github.com/Rithesh0115/pen-fight-3d/tree/7bbe71e3b2e3bb5757c130ed49e0a3ed338216a4).
