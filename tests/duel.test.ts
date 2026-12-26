@@ -94,3 +94,51 @@ test("independent simulations repeat, AI preview leaves live world intact", () =
   d.dispose();
   copy.dispose();
 });
+
+test("all 36 pen pairings settle under a full-power off-centre strike", () => {
+  for (let i = 0; i < pens.length; i++)
+    for (let j = 0; j < pens.length; j++) {
+      const d = new Duel("Local", [
+        { model: i, color: 0 },
+        { model: j, color: 1 },
+      ]);
+      try {
+        const [from, to] = d.pose();
+        expect(
+          d.shoot({
+            angle: heading(from, to),
+            power: 1,
+            strike: i % 2 ? 0.72 : -0.72,
+          }),
+        ).toBe(true);
+        settle(d);
+        for (const pose of d.pose()) {
+          for (const value of [
+            ...Object.values(pose.p),
+            ...Object.values(pose.q),
+          ])
+            expect(Number.isFinite(value)).toBe(true);
+        }
+        expect(d.ticks).toBeLessThan(600);
+      } finally {
+        d.dispose();
+      }
+    }
+});
+test("practice retains control and cannot lock after three points", () => {
+  const d = new Duel("Practice");
+  try {
+    for (let i = 0; i < 4; i++) {
+      d.shoot({ angle: 0, power: 0.13, strike: 0 });
+      settle(d);
+      expect(d.turn).toBe(0);
+      d.shoot({ angle: 1.57, power: 1, strike: 0 });
+      settle(d);
+      expect(d.phase).toBe("round");
+      expect(d.next()).toBe(true);
+    }
+    expect(d.score).toEqual([0, 4]);
+  } finally {
+    d.dispose();
+  }
+});
