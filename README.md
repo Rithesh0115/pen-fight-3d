@@ -1,10 +1,37 @@
-# Pen Fight 3D · Last Bell
+# Pen Fight 3D · Last Bell V4
 
 [Play the game](https://pen-fight-3d-oi4q.onrender.com/) · [Architecture](docs/ARCHITECTURE.md) · [Test and performance report](docs/QA.md) · [Service health](https://pen-fight-3d-oi4q.onrender.com/healthz)
 
 Pull back a pen and send your opponent over the edge of a classroom desk. The first player to score three knockouts wins. Both pens fall on the same turn? Neither player gets a point.
 
 ![A local match on the teak desk, rendered in Chromium](docs/images/match.jpg)
+
+## Explore the classroom
+
+Choose **Explore classroom** to enter on foot. Walk forward to the desk with the red and blue pens, press **E** or tap **Sit at match desk**, then choose **Start match** for a solo duel. Approach another chair to try its view. Press **E** again to stand. The main menu still starts every game mode directly.
+
+![Walking through Teak Hall](docs/images/walk.jpg)
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Walk or fly | W A S D, hold Shift to sprint | Left stick, hold Sprint |
+| Look around | Drag, or click for mouse lock where available. Esc releases it | Swipe on the scene |
+| Jump or crouch | Space or hold C while walking | Jump or hold Crouch |
+| Fly up or down | E / Q or Space / C | Up / Down |
+| Switch walk and flight | F or Walk / Fly | Walk / Fly |
+| Zoom | Mouse wheel | Pinch |
+| Reset | R or reset button | Reset button |
+| Fullscreen | Corner icon where supported | Corner icon where supported |
+
+Adjust eye height, speed and look sensitivity under **Settings**. **Walk** returns from flight to your walking anchor. Free movement stays inside the room.
+
+## See the shot from either side
+
+Choose **Orbit** or press **O** during play. Drag to circle the desk, try **Swap sides** or **Focus pen**, then select **Aim** to shoot from that angle. Right-drag also rotates the match camera. On touchscreens, two fingers rotate and zoom. A second touch cancels a pending shot. **Fly** lets you watch from anywhere while play continues. Use **← Match** to return to the desk.
+
+| Across the desk | Spectator flight |
+| --- | --- |
+| ![Orbit from the opposite side](docs/images/orbit.jpg) | ![Aerial classroom view](docs/images/flight.jpg) |
 
 ## Start a match
 
@@ -33,8 +60,9 @@ The room button opens Teak Hall, College Studio and Science Lab. Choose morning,
 
 <p align="center">
   <img alt="Portrait match" src="docs/images/portrait.jpg" width="29%">
+  <img alt="Walking controls" src="docs/images/walk-mobile.jpg" width="29%">
   <img alt="Fountain pen inspection" src="docs/images/collection.jpg" width="29%">
-  <img alt="Science lab in rainy light" src="docs/images/lab.jpg" width="29%">
+
 </p>
 
 All screenshots show the running game. WebGL 2 is required. If the room does not open, check hardware acceleration and restart your browser. The free hosting instance may need time to wake up.
@@ -60,12 +88,14 @@ npm test
 npm run rooms
 npm run build
 npm run test:e2e
+NAV=desktop npm run test:e2e
+NAV=mobile npm run test:e2e
 ```
 
-The integration and browser suites start isolated local servers. The browser test uses bundled Linux Chromium with SwiftShader. Set `CAPTURE=1` to refresh the gallery or `BENCH=1` to include a short aim benchmark.
+The integration and browser suites start isolated local servers. The browser test uses bundled Linux Chromium with SwiftShader. Set `CAPTURE=1` to refresh the gallery or `BENCH=1` to include the aim or walk benchmark. Run each browser suite separately on Linux.
 
 ## Deploy on Render
 
 Use the repository root and the multi-stage Dockerfile on the main branch. Set `HOST=0.0.0.0`, use the service's `PORT` and set `ORIGIN` to `https://pen-fight-3d-oi4q.onrender.com`. The health check is `/healthz`. Compare its build field against the first twelve characters of the deployed commit.
 
-Run one instance. Rooms are in memory and expire after inactivity or a server restart. The game is publicly playable while this source repository stays private. V1 and V2 remain in the Git history.
+Run one instance. Rooms are in memory and expire after inactivity or a server restart. The game is publicly playable while this source repository stays private. V1 through V3 remain in Git history. [V3 baseline](https://github.com/Rithesh0115/pen-fight-3d/tree/7bbe71e3b2e3bb5757c130ed49e0a3ed338216a4).

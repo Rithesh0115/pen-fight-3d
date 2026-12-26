@@ -1,4 +1,4 @@
-# Last Bell · V3 architecture
+# Last Bell · V4 architecture
 
 The first view is a player's seat in a classroom in coastal Karnataka. Honey teak, blue ink, warm window light and mint aiming marks are the palette. A single viewport stays mounted from the opening shot to the result. The HUD sits in screen space. The aim guide belongs on the wood.
 
@@ -8,13 +8,23 @@ The first view is a player's seat in a classroom in coastal Karnataka. Honey tea
 - **Shell** uses React for the overlay, accessibility and preferences. Input rays use the actual live camera and the tabletop plane.
 - **Release** uses a single Node process for static production assets, room authority and health checks. Keep main on the previous release until the browser, simulation, integration and CI checks succeed.
 
+## Navigation and interaction
+
+`world/movement.ts` stores the traveller independently of the match. The eye starts 158 cm above the floor. A walking envelope extends down to the floor even during a jump, so players cannot jump through a table. Flyers use a smaller camera clearance. The controller resolves one axis at a time in steps of at most 2.2 cm. Conservative world-aligned bounds from the placed meshes include rotated furniture and fixtures. Room limits close the windows and door to traversal. No character body enters the Rapier world.
+
+Walking uses horizontal yaw and flight follows pitch. Speed, standing height and turn sensitivity persist with existing preferences. A seat remembers the previous walking position. Separate camera positions use a short fade, while orbit and zoom use interpolation. Reduced motion snaps. The orbit envelope keeps the lens above nearby chair backs. Focus pen looks at a snapshot of the active pen. It does not track the pen through a shot.
+
+`world/controls.ts` owns a pointer sequence until release or cancellation. Right drag, Orbit and navigation gestures bypass the shot handler. A second contact discards the pending shot. Wheel input, camera switches, loss of capture, blur and resize cancel drags. The on-screen stick and movement buttons have their own pointer capture. The browser may reject mouse lock or fullscreen, in which case regular dragging and viewport sizing still work.
+
+During a match, navigation only changes the local camera and controls. Local simulation, CPU turns and server snapshots continue. Returning to the desk restores a gameplay view. Walking after a finished online match leaves the room explicitly. Camera positions and gestures never enter the Socket.IO protocol.
+
 ## Rendering
 
-The client mounts a single WebGL 2 canvas under the React interface. A perspective camera interpolates between the introduction, menu, desk, overhead view and inspection position. The desk camera fits projected corners to the screen. Portrait play looks down the length of the table so the long edge fits the phone. The inspect screen reuses the selected mesh. Reduced motion jumps immediately to the requested camera.
+The client mounts a single WebGL 2 canvas under the React interface. A perspective camera follows spherical arcs between desk viewpoints and interpolates its point of interest. Exploration and flight use independent yaw, pitch, height and lens settings. The desk camera fits projected corners to the screen. Portrait play looks down the length of the table so the long edge fits the phone. The inspect screen reuses the selected mesh. Reduced motion jumps immediately to the requested camera.
 
-Three.js builds the room from instanced components, including bevelled furniture, lights, books and architectural details. Two original generated WebP textures supply the timber grain and the campus beyond the windows. Canvas textures supply the writing, plaster, tiles, reflection environment and material maps. The grain drives the desktop normal and roughness maps. The camera renders a colour and depth pass, then caches the room with a depth-based blur. The dynamic layer draws the pens, projected contact shadows and aim guide. A change of view, room, resolution or light invalidates the cache.
+Three.js builds the room from instanced components, including bevelled furniture, lights, books and architectural details. Two original generated WebP textures supply the timber grain and the campus beyond the windows. Canvas textures supply the writing, plaster, tiles, reflection environment and material maps. The grain drives the desktop normal and roughness maps. The camera renders a colour and depth pass, then caches the room with a depth-based blur. The dynamic layer draws the pens, projected contact shadows and aim guide. A change of view, room, resolution or light invalidates the cache. During play the fullscreen pass restores cached depth before drawing the pens. The collection preview clears depth so the enlarged pen can rotate independently. Walk, seated and flight views bypass the cache and draw both scenes into the same depth buffer. The outdoor campus texture sits beyond separate window bays, railings, trees and exterior ground. The interior uses actual meshes on every side.
 
-Graphics levels change the pixel ratio ceiling, shadow resolution and pen tessellation. Low omits distant props, shadows from the sun and depth blur. The local simulation samples moving frames and can adjust render scale from 66% to 100% after a shot. This keeps gesture coordinates in CSS pixels. Static views skip new renders until state changes.
+Graphics levels change the pixel ratio ceiling, shadow resolution and pen tessellation. Low omits distant props, shadows from the sun and depth blur. The local simulation samples moving frames and can adjust render scale from 66% to 100% after a shot. This keeps gesture coordinates in CSS pixels. Static views skip new renders until state changes. Navigation samples consecutive active frames and can reduce resolution to 52% of the preset pixel ratio. The match scale is restored on return. Large instance batches are grouped by row for frustum culling. Distant groups of rounded furniture use lower-detail geometry with hysteresis.
 
 ## Physics and input
 
@@ -36,6 +46,7 @@ Both players must vote to advance a round or restart a completed match. A droppe
 | --- | --- |
 | src/main.tsx and src/style.css | React overlays, controls, accessibility and startup recovery |
 | src/session.ts | Local loop, mode transitions, preferences and socket client |
+| src/navigation.tsx | Exploration HUD, fullscreen, touch joystick and hold controls |
 | src/world | Geometry, materials, camera, picking, rendering and disposal |
 | src/game | Headless simulation, model parameters and AI |
 | src/sound.ts | Original synthesized room noise, UI clicks, rolling and contact sounds |

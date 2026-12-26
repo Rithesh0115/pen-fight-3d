@@ -174,7 +174,8 @@ try {
     await q.getByText("Blue to flick").waitFor();
     await click(q, "Fly");
     await click(p, "Flick");
-    await p.getByText("Red to flick").waitFor();
+    // Both players use the default name, so the server appends a suffix.
+    await p.getByText("Blue 2 to flick").waitFor();
     await q.keyboard.press("Escape");
     await q.getByText("Your turn").waitFor();
     await click(q, "Match menu");
