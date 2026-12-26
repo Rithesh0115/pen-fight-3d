@@ -1,21 +1,20 @@
 {
   "name": "pen-fight-3d",
-  "version": "1.0.0",
-  "description": "Three-dimensional tabletop pen duels with private Socket.IO rooms",
+  "version": "3.0.0",
+  "description": "Pen Fight 3D · Last Bell",
   "scripts": {
     "test": "vitest run",
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc",
     "lint": "prettier --check \"src/**/*.{ts,tsx,css}\" \"server/**/*.mjs\" \"tests/**/*.{ts,mjs}\" vite.config.ts",
-    "test:e2e": "node tests/e2e/browser.mjs",
+    "test:e2e": "node tests/browser.mjs",
     "start": "node --import tsx server/index.mjs",
-    "rooms": "node tests/integration/rooms.mjs",
-    "duel": "node tests/e2e/duel.mjs"
+    "rooms": "node tests/rooms.mjs"
   },
   "keywords": [],
   "author": "",
-  "type": "commonjs",
+  "type": "module",
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3",
     "socket.io": "^4.8.4",
@@ -23,8 +22,6 @@
   },
   "devDependencies": {
     "@sparticuz/chromium": "^143.0.4",
-    "@react-three/fiber": "^9.8.2",
-    "@react-three/rapier": "^2.2.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.180.0",
@@ -36,7 +33,6 @@
     "three": "^0.180.0",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
-    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^4.1.12"
   },
   "private": true
