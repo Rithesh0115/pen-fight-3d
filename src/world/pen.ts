@@ -1,3 +1,4 @@
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { colors, pens, Kit } from "../game/spec";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -56,7 +57,35 @@ export function makePen(kit: Kit, quality: number) {
   }
   const band = (x: number, w: number, r: number, m: T.Material) =>
     lathe(x, x + w, r, r, m);
-  lathe(-0.442, 0.119, 0.893, 0.94, gel ? sleeve : shell, lead ? 8 : segments);
+  lathe(
+    -0.442,
+    0.119,
+    0.893,
+    0.94,
+    gel || type === 0 ? sleeve : shell,
+    lead ? 8 : segments,
+  );
+  if (type === 0 || gel) {
+    // A visible refill tube, feed coupler and fine steel compression spring.
+    band(-0.43, 0.52, 0.274, ink);
+    band(0.018, 0.066, 0.54, steel);
+    if (quality > 0) {
+      const helix = Array.from(
+        { length: 97 },
+        (_, n) =>
+          new T.Vector3(
+            (-0.04 + n * 0.00067) * s.length,
+            0.59 * s.r * Math.sin(n * 0.52),
+            0.59 * s.r * Math.cos(n * 0.52),
+          ),
+      );
+      mesh(
+        new T.TubeGeometry(new T.CatmullRomCurve3(helix), 96, 0.0023, 5),
+        steel,
+        0,
+      );
+    }
+  }
   if (gel) {
     band(-0.44, 0.119 + 0.44, 0.32, shell);
     band(-0.41, 0.28, 0.375, ink);
@@ -134,6 +163,39 @@ export function makePen(kit: Kit, quality: number) {
   if (roller || nib) {
     band(-0.389, 0.006, 0.934, steel);
     band(0.081, 0.007, 0.96, steel);
+  }
+  if (quality > 0) {
+    const accent = finish(nib ? "#efba73" : "#cbd3df", 0.8, 0.21);
+    for (const x of [-0.388, -0.361, 0.088]) band(x, 0.004, 0.946, accent);
+    if (!nib && !felt)
+      mesh(
+        new T.SphereGeometry(lead ? 0.003 : 0.006, 12, 8),
+        steel,
+        0.497 * s.length,
+      );
+    for (let i = 0; i < 4; i++)
+      band(0.133 + i * 0.009, 0.004, 0.986, i % 2 ? ink : steel);
+  }
+  // A draw per finish instead of a draw per groove, trim ring or clip.
+  const batches = new Map<T.Material, T.BufferGeometry[]>();
+  for (const part of [...root.children] as T.Mesh<
+    T.BufferGeometry,
+    T.Material
+  >[]) {
+    if (part.material.transparent) continue;
+    const pieces = batches.get(part.material) ?? [];
+    part.updateMatrix();
+    part.geometry.applyMatrix4(part.matrix);
+    pieces.push(
+      part.geometry.index ? part.geometry.toNonIndexed() : part.geometry,
+    );
+    batches.set(part.material, pieces);
+    root.remove(part);
+  }
+  for (const [material, pieces] of batches) {
+    const geometry = mergeGeometries(pieces);
+    mesh(geometry, material, 0);
+    pieces.forEach((p) => p.dispose());
   }
   return root;
 }

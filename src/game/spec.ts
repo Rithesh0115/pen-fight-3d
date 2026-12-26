@@ -20,6 +20,8 @@ export const colors = [
   "#663ac6",
   "#da7416",
   "#252a39",
+  "#d93998",
+  "#0dacc9",
 ];
 export type Kit = { model: number; color: number };
 export const defaults: Kit[] = [

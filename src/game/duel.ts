@@ -1,8 +1,14 @@
+import { startRing } from "./league";
 import R from "@dimforge/rapier3d-compat";
 import { pens, Kit, defaults } from "./spec";
 export const boot = R.init();
 export const hz = 120;
-export type Shot = { angle: number; power: number; strike: number };
+export type Shot = {
+  angle: number;
+  power: number;
+  strike: number;
+  spin?: number;
+};
 export const abilities = [
   { name: "Boost", cost: 0, factor: 1.18, description: "18% more speed" },
   { name: "Turbo", cost: 1, factor: 1.32, description: "32% more speed" },
@@ -16,7 +22,15 @@ export const abilities = [
 export function equipped(index: number, points: number) {
   return abilities[index]?.cost <= points ? index : 0;
 }
-export type Mode = "Solo" | "Local" | "Online" | "Practice" | "Arcade";
+export type Mode =
+  | "Solo"
+  | "Local"
+  | "Online"
+  | "Practice"
+  | "Arcade"
+  | "Royale"
+  | "Career"
+  | "Challenge";
 export type Phase = "aim" | "moving" | "round" | "finished";
 export type Pose = {
   p: { x: number; y: number; z: number };
@@ -27,6 +41,8 @@ export const clamp = (v: number, a: number, b: number) =>
 export function validShot(s: Shot) {
   return (
     !!s &&
+    (s.spin === undefined ||
+      (Number.isFinite(s.spin) && Math.abs(s.spin) <= 1)) &&
     Number.isFinite(s.angle) &&
     Math.abs(s.angle) <= Math.PI &&
     Number.isFinite(s.power) &&
@@ -69,10 +85,16 @@ export class Duel {
   hit = false;
   contact = false;
   boosts = [true, true];
+  spin = 0;
+  eraser?: R.RigidBody;
+  rail?: R.Collider;
+  bank = false;
+  bankHit = false;
   constructor(
     public mode: Mode,
     public kits: Kit[] = defaults,
     poses?: Pose[],
+    public mission = 0,
   ) {
     this.world.timestep = 1 / hz;
     this.world.numSolverIterations = 8;
@@ -113,6 +135,33 @@ export class Duel {
       b.recomputeMassPropertiesFromColliders();
       return b;
     });
+    if (mode === "Challenge") {
+      if (mission === 1) {
+        this.eraser = this.world.createRigidBody(
+          R.RigidBodyDesc.dynamic()
+            .setTranslation(0.1, 0.12, -0.06)
+            .setLinearDamping(0.9)
+            .setAngularDamping(2)
+            .setCcdEnabled(true),
+        );
+        this.world.createCollider(
+          R.ColliderDesc.cuboid(0.29, 0.115, 0.16)
+            .setMass(0.009)
+            .setRestitution(0.39)
+            .setFriction(0.38),
+          this.eraser,
+        );
+      }
+      if (mission === 2)
+        this.rail = this.world.createCollider(
+          R.ColliderDesc.cuboid(2.95, 0.16, 0.064)
+            .setTranslation(0, 0.16, -1.83)
+            .setFriction(0.06)
+            .setRestitution(1)
+            .setRestitutionCombineRule(R.CoefficientCombineRule.Max),
+        );
+    }
+    if (mode === "Royale") this.score = kits.map(() => 0);
     this.reset(poses);
   }
   reset(poses?: Pose[]) {
@@ -122,7 +171,11 @@ export class Duel {
     this.hit = false;
     this.contact = false;
     this.bodies.forEach((b, i) => {
-      const { p, q } = poses?.[i] ?? initial(i, pens[this.kits[i].model].r);
+      const { p, q } =
+        poses?.[i] ??
+        (this.mode === "Royale"
+          ? startRing(i, this.kits.length, pens[this.kits[i].model].r)
+          : initial(i, pens[this.kits[i].model].r));
       b.setTranslation(p, true);
       b.setRotation(q, true);
       b.setLinvel(zero, true);
@@ -172,6 +225,13 @@ export class Duel {
       { x: p.x + a.x * off, y: p.y + a.y * off, z: p.z + a.z * off },
       true,
     );
+    // Side spin comes from a tangential finger impulse. Its lateral
+    // effect decays with contact time and stops at the first pen hit.
+    this.spin = s.spin ?? 0;
+    if (this.spin) {
+      const angular = b.angvel();
+      b.setAngvel({ ...angular, y: angular.y + this.spin * speed * 0.8 }, true);
+    }
     this.phase = "moving";
     this.serial++;
     this.ticks = this.quiet = 0;
@@ -180,14 +240,37 @@ export class Duel {
   }
   step() {
     if (this.phase !== "moving") return;
+    if (this.spin && !this.hit && this.ticks < 0.55 * hz) {
+      const b = this.bodies[this.turn],
+        v = b.linvel();
+      if (b.translation().y >= 0 && b.translation().y < 0.098) {
+        const t = (this.spin * 1.68 * Math.exp((-5 * this.ticks) / hz)) / hz;
+        b.setLinvel(
+          {
+            x: v.x * Math.cos(t) - v.z * Math.sin(t),
+            y: v.y,
+            z: v.z * Math.cos(t) + v.x * Math.sin(t),
+          },
+          true,
+        );
+      }
+    }
     this.world.step(this.queue);
     this.ticks++;
     this.queue.drainCollisionEvents((a, b, on) => {
       if (!on) return;
       const c = this.world.getCollider(a).parent(),
         d = this.world.getCollider(b).parent();
-      if (c && d) this.hit = true;
-      else if (this.ticks > 5) this.contact = true;
+      if (
+        this.rail &&
+        (a === this.rail.handle || b === this.rail.handle) &&
+        (c ?? d) === this.bodies[this.turn]
+      )
+        this.bank = true;
+      if (c && d && c !== this.eraser && d !== this.eraser) {
+        this.hit = true;
+        if (this.bank) this.bankHit = true;
+      } else if (this.ticks > 5) this.contact = true;
     });
     let still = true;
     const out = this.bodies.map((b) => {
@@ -212,11 +295,45 @@ export class Duel {
       return false;
     });
     this.quiet = still ? this.quiet + 1 : 0;
+    if (this.eraser && this.eraser.translation().y >= -0.44) {
+      const v = this.eraser.linvel();
+      if (Math.hypot(v.x, v.y, v.z) > 0.07) this.quiet = 0;
+    }
     if ((this.quiet < 18 || this.ticks < 30) && this.ticks < 5 * hz) return;
     this.bodies.forEach((b) => {
       b.setLinvel(zero, true);
       b.setAngvel(zero, true);
     });
+    if (this.mode === "Challenge") {
+      const e = this.eraser?.translation();
+      const passed =
+        !out[0] &&
+        [
+          this.hit,
+          !!e && Math.hypot(e.x - 0.1, e.z + 0.06) >= 0.3,
+          this.bankHit,
+          out[1],
+        ][this.mission];
+      this.winner = passed ? 0 : 1;
+      this.score[this.winner] = 1;
+      this.phase = "finished";
+      return;
+    }
+    if (this.mode === "Royale") {
+      const survivors = this.bodies.map((_, i) => i).filter((i) => !out[i]);
+      this.bodies.forEach((body, i) => {
+        if (out[i]) body.setEnabled(false);
+      });
+      if (survivors.length <= 1) {
+        this.winner = survivors[0] ?? -1;
+        if (this.winner >= 0) this.score[this.winner] = 1;
+        this.phase = "finished";
+      } else {
+        this.turn = survivors.find((i) => i > this.turn) ?? survivors[0];
+        this.phase = "aim";
+      }
+      return;
+    }
     if (out.some(Boolean)) {
       this.winner = out[0] === out[1] ? -1 : out[0] ? 1 : 0;
       if (this.winner >= 0) this.score[this.winner]++;

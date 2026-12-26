@@ -52,7 +52,21 @@ function makeHand() {
   pad(finger, 0.443, -0.143, 0, 0.181, 0.081, 0.085, -0.39);
   pad(finger, 0.641, -0.211, 0, 0.132, 0.074, 0.078, -0.2);
   pad(finger, 0.682, -0.153, 0, 0.061, 0.016, 0.051, -0.17, nail);
-  return { palm, finger };
+  const knuckle = new T.Group();
+  knuckle.position.set(0.322, -0.092, 0);
+  finger.add(knuckle);
+  for (const piece of finger.children.slice(1, 4)) {
+    piece.position.sub(knuckle.position);
+    knuckle.add(piece);
+  }
+  const seam = new T.Mesh(
+    new T.TorusGeometry(0.272, 0.011, 6, 24),
+    new T.MeshStandardMaterial({ color: 0x88b6d3 }),
+  );
+  seam.position.set(-1.71, 0.53, 0.17);
+  seam.rotation.set(0, Math.PI / 2, -0.34, "ZYX");
+  palm.add(seam);
+  return { palm, finger, knuckle };
 }
 
 export class ShotEffects {
@@ -102,7 +116,9 @@ export class ShotEffects {
     palm.position.y =
       Math.max(0, at.y - 0.06) + pull * 0.25 + lift * lift * 0.69;
     palm.translateX(-pull * 0.38 - lift * lift * 0.8);
-    finger.rotation.z = 0.068 * lift - 0.39 * pull;
+    finger.rotation.z = 0.21 * lift - 0.12 * pull;
+    this.hand.knuckle.rotation.z = -0.57 * pull * pull + 0.12 * lift;
+    palm.rotation.x = 0.12 * pull - 0.1 * lift;
     this.shadow.position.copy(palm.position);
     this.shadow.position.y = 0.005;
     this.shadow.rotation.y = palm.rotation.y;
@@ -154,4 +170,30 @@ export class ShotEffects {
       });
     });
   }
+}
+
+export function trainingProps() {
+  const eraser = new T.Group();
+  const box = (w: number, h: number, d: number, c: string) => {
+    const mesh = new T.Mesh(
+      new T.BoxGeometry(w, h, d),
+      new T.MeshStandardMaterial({ color: c, roughness: 0.66 }),
+    );
+    return mesh;
+  };
+  const rubber = box(0.58, 0.23, 0.32, "#fb9272"),
+    wrap = box(0.32, 0.234, 0.325, "#183660");
+  eraser.add(rubber, wrap);
+  for (const x of [-0.125, 0.125]) {
+    const strip = box(0.015, 0.236, 0.327, "#ffd887");
+    strip.position.x = x;
+    eraser.add(strip);
+  }
+  const rail = box(5.9, 0.32, 0.128, "#eab44b");
+  rail.position.set(0, 0.16, -1.83);
+  const insert = box(5.8, 0.014, 0.038, "#233849");
+  insert.position.y = 0.16;
+  rail.add(insert);
+  eraser.visible = rail.visible = false;
+  return { eraser, rail };
 }

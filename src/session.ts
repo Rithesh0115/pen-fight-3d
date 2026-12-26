@@ -1,3 +1,5 @@
+import { field, nearestTarget, ladder, missions } from "./game/league";
+import { trainingProps } from "./world/shotEffects";
 import { Cup, Highlight } from "./game/highlights";
 import { equipped } from "./game/duel";
 import { ShotEffects } from "./world/shotEffects";
@@ -15,6 +17,8 @@ import { AudioRoom } from "./sound";
 export type Panel =
   | "explore"
   | "home"
+  | "league"
+  | "ranked"
   | "tournament"
   | "upgrades"
   | "settings"
@@ -32,6 +36,8 @@ type Pref = Visual & {
   names: string[];
   volume: number;
   level: number;
+  career: number;
+  badges: number;
   points: number;
   ability: number;
   cinema: boolean;
@@ -52,6 +58,8 @@ export function preferences(): Pref {
     level: 1,
     volume: 45,
     points: 0,
+    career: 0,
+    badges: 0,
     ability: 0,
     cinema: true,
     showHand: true,
@@ -76,6 +84,9 @@ export class Session {
   boost = false;
   focus = 0;
   sound = new AudioRoom();
+  ranked = false;
+  rating = "";
+  pilot = "";
   nets?: Socket;
   me = 0;
   status = "";
@@ -91,6 +102,33 @@ export class Session {
   extras = new ShotEffects();
   cup?: Cup;
   prediction = true;
+  event = 0;
+  precision = false;
+  props = trainingProps();
+  seatView() {
+    this.clear();
+    const s = this.state;
+    const eye = new T.Vector3().copy(s.poses[s.turn].p);
+    const target = eye
+      .clone()
+      .add(
+        new T.Vector3(
+          Math.cos(this.shot.angle),
+          0,
+          Math.sin(this.shot.angle),
+        ).multiplyScalar(2),
+      );
+    this.stage.seated(eye, target);
+    this.cameraPanel = false;
+    this.viewTop = false;
+    this.changed();
+  }
+  togglePrecision() {
+    this.clear();
+    this.cameraPanel = false;
+    this.precision = !this.precision;
+    this.changed();
+  }
   lastShot?: Highlight;
   replay?: { time: number; start: number; end: number; cinema: boolean };
   windup?: { shot: Shot; boost: boolean; time: number };
@@ -100,6 +138,7 @@ export class Session {
   }
   get canReplay() {
     return (
+      this.mode !== "Challenge" &&
       !!this.lastShot &&
       !this.windup &&
       this.mode !== "Online" &&
@@ -159,7 +198,12 @@ export class Session {
   ) {
     this.d = new Duel(this.mode, pref.kits);
     this.state = this.d.snapshot();
-    stage.live.add(this.indicator.root, this.extras.root);
+    stage.live.add(
+      this.indicator.root,
+      this.extras.root,
+      this.props.eraser,
+      this.props.rail,
+    );
     this.shadows = pref.kits.map(() => makeShadow(stage.art));
     stage.live.add(...this.shadows);
     this.rebuild(pref.kits);
@@ -298,6 +342,7 @@ export class Session {
   orbit() {
     this.cancel();
     this.cameraKeys.clear();
+    this.precision = false;
     this.cameraPanel = !this.cameraPanel;
     this.changed();
   }
@@ -346,19 +391,26 @@ export class Session {
       this.stage.live.remove(o);
       disposeScene(o);
     });
+    while (this.shadows.length < kits.length) {
+      const shadow = makeShadow(this.stage.art);
+      this.shadows.push(shadow);
+      this.stage.live.add(shadow);
+    }
+    this.shadows.forEach((sh, i) => (sh.visible = i < kits.length));
     this.models = kits.map((k) => makePen(k, this.pref.quality));
     this.stage.live.add(...this.models);
   }
   set(p: Partial<Pref>) {
     this.pref = { ...this.pref, ...p };
-    if (p.quality !== undefined) this.stage.scale = 1;
+    if (p.quality !== undefined) {
+      this.orbitScale = undefined;
+      this.stage.scale = 1;
+    }
     try {
       localStorage.setItem("lastbell3", JSON.stringify(this.pref));
     } catch {}
     if (p.kits || p.quality !== undefined)
-      this.rebuild(
-        this.mode === "Online" && this.ready ? this.state.kits : this.pref.kits,
-      );
+      this.rebuild(this.inGame() ? this.state.kits : this.pref.kits);
     if ("room" in p || "time" in p || "quality" in p || "reduce" in p)
       this.stage.configure(this.pref);
     this.sound.light(this.pref.time);
@@ -403,6 +455,8 @@ export class Session {
           "KeyC",
           "KeyF",
           "KeyO",
+          "KeyV",
+          "KeyP",
           "Escape",
         ].includes(e.code))
     )
@@ -445,6 +499,10 @@ export class Session {
       return;
     }
     if (e.key === "Escape") {
+      if (this.precision && this.panel === "play") {
+        this.togglePrecision();
+        return;
+      }
       if (this.panel === "play") this.open("pause");
       else if (this.panel !== "home") this.close();
       return;
@@ -465,6 +523,8 @@ export class Session {
       return;
     }
     if (!e.repeat && !e.ctrlKey && !e.metaKey) {
+      if (e.code === "KeyV" && this.state.phase === "aim") this.seatView();
+      if (e.code === "KeyP" && this.canPlay()) this.togglePrecision();
       if (e.code === "KeyO") this.orbit();
       if (e.code === "KeyF") this.flight();
       if (e.code === "KeyR") this.resetCamera();
@@ -495,6 +555,7 @@ export class Session {
     const travel = this.roaming();
     this.unlock();
     if (panel !== "play") {
+      this.precision = false;
       this.replay = undefined;
       this.cameraPanel = false;
       this.spectating = false;
@@ -512,9 +573,9 @@ export class Session {
     if (travel) this.transition();
     if (panel === "settings" || panel === "help" || panel === "upgrades")
       this.back = this.panel;
-    if (panel === "home") {
+    if (panel === "home" || panel === "league" || panel === "ranked") {
       this.leave();
-      this.mode = "Solo";
+      if (panel === "home") this.mode = "Solo";
       this.rebuild(this.pref.kits);
     }
     this.panel = panel;
@@ -548,7 +609,9 @@ export class Session {
           : "home",
     );
   }
-  start(mode: Mode, cup?: Cup) {
+  start(mode: Mode, cup?: Cup, event = 0) {
+    this.event = event;
+    this.precision = false;
     this.resetClip();
     this.cup = cup;
     this.samples = [];
@@ -556,19 +619,36 @@ export class Session {
     this.spectating = false;
     if (this.stage.custom) this.stage.frame("desk");
     this.d.dispose();
-    this.d = new Duel(mode, this.pref.kits);
+    const kits =
+      mode === "Royale"
+        ? field(this.pref.kits[0], event || 4)
+        : mode === "Challenge"
+          ? defaults
+          : mode === "Career"
+            ? [
+                this.pref.kits[0],
+                {
+                  model: [0, 3, 5, 2][event],
+                  color: (this.pref.kits[0].color + 1) % 8,
+                },
+              ]
+            : this.pref.kits;
+    this.d = new Duel(mode, kits, undefined, event);
     this.mode = mode;
     this.me = 0;
     this.state = this.d.snapshot();
     this.viewTop = false;
-    this.rebuild(this.pref.kits);
+    this.rebuild(kits);
     this.aim();
     this.open("play");
   }
   aim() {
     const s = this.state;
     this.shot = {
-      angle: heading(s.poses[s.turn], s.poses[1 - s.turn]),
+      angle:
+        this.mode === "Royale"
+          ? nearestTarget(s)
+          : heading(s.poses[s.turn], s.poses[1 - s.turn]),
       power: 0.74,
       strike: 0,
     };
@@ -590,6 +670,20 @@ export class Session {
   }
   names() {
     if (this.cup) return this.cup.pair;
+    if (this.mode === "Career")
+      return [this.pref.names[0] || "Blue", ladder[this.event].name];
+    if (this.mode === "Royale")
+      return [
+        this.pref.names[0] || "Blue",
+        "Ravi",
+        "Dev",
+        "Isha",
+        "Meera",
+        "Adil",
+        "Noor",
+        "Sana",
+      ].slice(0, this.state.poses.length);
+    if (this.mode === "Challenge") return ["You", "Target"];
     return this.mode === "Online"
       ? this.netNames
       : [
@@ -598,7 +692,7 @@ export class Session {
         ];
   }
   bot() {
-    return this.mode === "Solo" || this.mode === "Arcade";
+    return ["Solo", "Arcade", "Career", "Royale"].includes(this.mode);
   }
   canPlay() {
     return (
@@ -614,6 +708,7 @@ export class Session {
   }
   flick() {
     if (!this.canPlay()) return;
+    this.precision = false;
     this.stage.holdMatchView();
     this.cancel();
     if (this.mode === "Online") {
@@ -643,7 +738,12 @@ export class Session {
           return;
         }
       }
-      this.start(this.mode, this.cup);
+      if (this.mode === "Challenge" || this.mode === "Career") {
+        const max = this.mode === "Career" ? ladder.length : missions.length;
+        const next = this.event + Number(this.state.winner === 0);
+        if (next >= max) this.open("league");
+        else this.start(this.mode, undefined, next);
+      } else this.start(this.mode, this.cup, this.event);
     } else if (this.d.next()) {
       this.resetClip();
       this.state = this.d.snapshot();
@@ -668,11 +768,22 @@ export class Session {
       this.releaseShot(shot, boost);
       dt = time;
     }
-    if (this.bot() && this.d.turn === 1 && this.d.phase === "aim") {
+    if (this.bot() && this.d.turn !== 0 && this.d.phase === "aim") {
       this.think += dt;
       if (this.think > 0.78) {
         this.begin(
-          choose(this.state, this.pref.level),
+          this.mode === "Royale"
+            ? {
+                angle: nearestTarget(this.state),
+                power: 0.69 + Math.random() * 0.31,
+                strike: (Math.random() - 0.5) * 0.7,
+              }
+            : choose(
+                this.state,
+                this.mode === "Career"
+                  ? ladder[this.event].level
+                  : this.pref.level,
+              ),
           this.mode === "Arcade" && this.d.boosts[1],
         );
         return;
@@ -694,6 +805,12 @@ export class Session {
     this.effects(before);
     if (this.state.phase === "aim") this.aim();
     if (this.state.phase === "round" || this.state.phase === "finished") {
+      if (this.state.winner === 0 && this.state.phase === "finished") {
+        if (this.mode === "Career")
+          this.set({ career: Math.max(this.pref.career, this.event + 1) });
+        if (this.mode === "Challenge")
+          this.set({ badges: this.pref.badges | (1 << this.event) });
+      }
       if (this.mode === "Arcade" && this.state.winner === 0)
         this.set({ points: this.pref.points + 1 });
       if (this.lastShot?.fall && this.pref.cinema && !this.pref.reduce)
@@ -704,10 +821,20 @@ export class Session {
   }
   effects(before: State) {
     const now = this.state;
-    if (now.hit && !before.hit) this.sound.tap("hit");
-    if (now.contact && !before.contact) this.sound.tap("wood");
+    if (!(
+      (now.hit && !before.hit) ||
+      (now.contact && !before.contact) ||
+      now.phase !== before.phase
+    ))
+      return;
+    const pos = now.poses[before.turn].p;
+    const pan = this.stage?.camera
+      ? clamp(new T.Vector3().copy(pos).project(this.stage.camera).x, -1, 1)
+      : 0;
+    if (now.hit && !before.hit) this.sound.tap("hit", pan);
+    if (now.contact && !before.contact) this.sound.tap("wood", pan);
     if (now.phase !== before.phase && ["round", "finished"].includes(now.phase))
-      this.sound.tap("fall");
+      this.sound.tap("fall", pan);
   }
   // Only measure continuously simulated frames. Idle redraws and camera cuts
   // must not influence resolution. Change scale once the shot settles.
@@ -715,6 +842,36 @@ export class Session {
   navActive = false;
   navTimes: number[] = [];
   samples: number[] = [];
+  orbitFrames = 0;
+  lastOrbit = 0;
+  orbitScale?: number;
+  // Preserve the actual CSS projection when changing drawing-buffer resolution.
+  adaptCamera(ms: number) {
+    if (this.stage.custom && this.stage.moving && !this.roaming()) {
+      const elapsed = ms - this.lastOrbit;
+      this.lastOrbit = ms;
+      this.orbitFrames =
+        elapsed > 45 && elapsed <= 350 ? this.orbitFrames + 1 : 0;
+      if (
+        this.orbitFrames >= 3 &&
+        this.orbitScale === undefined &&
+        this.stage.scale > 0.67
+      ) {
+        this.orbitScale = this.stage.scale;
+        this.stage.scale = 0.67;
+        this.stage.resize();
+      }
+    } else if (
+      this.orbitScale !== undefined &&
+      (ms - this.lastOrbit > 240 || !this.stage.custom || this.roaming())
+    ) {
+      this.stage.scale = this.orbitScale;
+      this.orbitScale = undefined;
+      this.orbitFrames = 0;
+      this.stage.resize();
+      this.invalidate = true;
+    }
+  }
   tick = (ms: number) => {
     const dt = Math.min(0.16, (ms - this.last) / 1000);
     this.last = ms;
@@ -725,6 +882,7 @@ export class Session {
       if (this.stage.moveMatch(...this.cameraStep(), dt * 5 * this.pref.speed))
         this.invalidate = true;
     }
+    this.adaptCamera(ms);
     if (this.roaming()) {
       this.deskScale ??= this.stage.scale;
       const t = this.travel;
@@ -822,6 +980,14 @@ export class Session {
     const inspect = this.panel === "collection",
       match = this.inGame();
     const s = this.state;
+    const { rail, eraser } = this.props;
+    rail.visible = match && !!this.d.rail && this.mode === "Challenge";
+    eraser.visible = match && !!this.d.eraser && this.mode === "Challenge";
+    if (eraser.visible) {
+      eraser.position.copy(this.d.eraser!.translation());
+      eraser.quaternion.copy(this.d.eraser!.rotation());
+      if (eraser.position.y < -0.55) eraser.visible = false;
+    }
     const clip = this.lastShot,
       time = this.replay?.time ?? clip?.duration ?? 0;
     const poses = this.replay && clip ? clip.sample(time) : s.poses;
@@ -836,19 +1002,24 @@ export class Session {
       time,
       this.pref.reduce,
     );
-    const index = this.windup ? s.turn : (this.released?.index ?? 0);
+    const preview = this.canPlay() && this.precision;
+    const index = preview || this.windup ? s.turn : (this.released?.index ?? 0);
     const handVisible =
       match &&
       !this.spectating &&
       this.pref.showHand &&
       !this.pref.reduce &&
-      (this.windup || (this.released && (this.replay || s.phase === "moving")));
+      (preview ||
+        this.windup ||
+        (this.released && (this.replay || s.phase === "moving")));
     this.extras.poseHand(
-      this.windup ? s.poses : (clip?.poses[0] ?? s.poses),
+      preview || this.windup ? s.poses : (clip?.poses[0] ?? s.poses),
       index,
       s.kits[index].model,
-      this.windup?.shot ?? this.released?.shot ?? this.shot,
-      handVisible ? (this.windup?.time ?? time) : 1,
+      preview
+        ? this.shot
+        : (this.windup?.shot ?? this.released?.shot ?? this.shot),
+      handVisible ? (preview ? -0.2 : (this.windup?.time ?? time)) : 1,
     );
     this.models.forEach((model, i) => {
       const sh = this.shadows[i];
@@ -892,7 +1063,10 @@ export class Session {
       );
   }
   leave() {
+    this.ranked = false;
+    this.rating = this.pilot = "";
     this.cup = undefined;
+    this.precision = false;
     this.resetClip();
     this.nets?.emit("leave");
     this.nets?.disconnect();
@@ -900,14 +1074,42 @@ export class Session {
     this.pending = this.ready = this.voted = false;
     this.code = this.status = "";
   }
-  connect(code = "") {
+  connect(code = "", ranked = false) {
     this.leave();
+    this.ranked = ranked;
     this.status = "Connecting…";
     this.changed();
     const sock = (this.nets = io({ forceNew: true }));
     let ticket = "";
+    let key = "";
+    if (ranked)
+      try {
+        key = localStorage.getItem("pf5Token") || "";
+      } catch {}
+    sock.on("profile", (profile) => {
+      this.pilot = "Player #" + profile.id + " · " + profile.rating + " Elo";
+      key = profile.token;
+      try {
+        localStorage.setItem("pf5Token", key);
+      } catch {}
+      this.changed();
+    });
+    sock.on("rating", (r) => {
+      this.rating =
+        "Player #" +
+        r.id +
+        " · " +
+        r.rating +
+        " Elo (" +
+        (r.delta >= 0 ? "+" : "") +
+        r.delta +
+        ")";
+      this.changed();
+    });
     sock.on("connect", () =>
       sock.emit("seat", {
+        ranked,
+        key,
         code: ticket ? this.code : code,
         ticket,
         name: this.pref.names[0],
@@ -918,7 +1120,9 @@ export class Session {
       ticket = data.ticket;
       this.code = data.code;
       this.me = data.index;
-      this.status = "Waiting for player two";
+      this.status = ranked
+        ? "Looking for an opponent…"
+        : "Waiting for player two";
       this.changed();
     });
     sock.on("connect_error", () => {
@@ -941,15 +1145,18 @@ export class Session {
       this.changed();
     });
     sock.on("ended", () => {
+      const result = this.rating;
       this.leave();
-      this.open("online");
-      this.status = "Room closed. Create or join another match.";
+      this.open(ranked ? "ranked" : "online");
+      this.status = ranked
+        ? result || "Ranked match closed."
+        : "Room closed. Create or join another match.";
       this.changed();
     });
     sock.on(
       "sync",
       ({ state, names, id }: { state: State; names: string[]; id: number }) => {
-        const first = this.panel === "online",
+        const first = this.panel === "online" || this.panel === "ranked",
           before = this.state;
         if (first || this.roundID !== id || state.round !== before.round)
           this.voted = false;
